@@ -27,7 +27,9 @@ import 'send_screen.dart';
 import 'sign_in_screen.dart';
 
 class StartScreen extends ConsumerStatefulWidget {
-  const StartScreen({super.key});
+  const StartScreen({super.key, this.link});
+
+  final String? link;
 
   @override
   ConsumerState<StartScreen> createState() => _StartScreenState();
@@ -41,6 +43,12 @@ class _StartScreenState extends ConsumerState<StartScreen> {
   String? _verdict;
   Timer? _verdictTimer;
   static const _verdictDelay = Duration(milliseconds: 700);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.link case final link?) _fill(link);
+  }
 
   @override
   void dispose() {

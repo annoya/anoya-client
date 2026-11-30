@@ -12,6 +12,8 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    engineBridge.pluginRegistry.registrar(forPlugin: "ImportLinks")?
+      .addSceneDelegate(ImportLinks.shared)
 
     let messenger = engineBridge.applicationRegistrar.messenger()
     VpnChannel.register(messenger: messenger)

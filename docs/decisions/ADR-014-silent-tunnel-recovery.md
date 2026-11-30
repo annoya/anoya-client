@@ -36,10 +36,9 @@ except that DIRECT connections stay: they were not what went silent. No
 `stop`/`start`, no `setTunnelNetworkSettings`. The log level is restored
 afterwards, because applying a config overwrites it from the YAML.
 
-**One trigger: a watchdog inside the engine.** It sees the failure above
-whenever it happens — the failure began during a dark wake, with the lid still
-closed — and it reloads only a tunnel that has actually stopped answering. The
-provider's `sleep()` and `wake()` only write a line to the tunnel log.
+**One trigger: a watchdog inside the engine.** It reloads only a tunnel that
+has actually stopped answering. The provider's `sleep()` and `wake()` do not
+reload anything: they pause and resume the watchdog (below).
 
 **The watchdog judges only connections through `PROXY`, and only by bytes that
 came back** (ADR-010). Once a second it samples the trackers whose chain holds
@@ -57,9 +56,32 @@ night, dropping every long-lived connection each time.
 An idle tunnel, one dead destination, and a machine without network (the dial
 fails, so no tracker exists) are not stalls.
 
-**It backs off.** After a recovery the next one waits at least a minute, then
-doubles up to ten; any byte back resets the wait. A server that is really dead
-gets a reload every ten minutes and a line in the log each time, not a loop.
+**Silence is a suspicion; a probe confirms it.** Sparse traffic through
+`PROXY` — split tunnelling, a device dozing — makes fifteen silent seconds
+ordinary, and three hosts that never answer are then enough to look like a
+stall. So before reloading, the watchdog sends the connection check's own probe
+(ADR-010: `URLTest` on `PROXY`, the address and timeout from Advanced). An
+answer calls the reload off and counts as the server answering. The probe can
+only veto: with the check switched off, or in a subscription run by its own
+rules (no `PROXY` group), silence decides alone, as before.
+
+The address rides the engine config on its own line
+(`anoya-probe: {url, timeout-ms}`), read by the wrapper and ignored by mihomo.
+The config is what every platform already stores and hands over on a start
+without the app, so the probe needs no channel of its own. Changing the check's
+settings re-applies the config to a running tunnel, so "off" stops the probe at
+once.
+
+**It does not judge a device that is asleep or offline.** The provider pauses
+it in `sleep()` and when the path is not satisfied, Android when no network
+with internet is left; on resume the detector starts fresh. A reload cannot
+help either state, and without the pause an offline device on a UDP transport
+ends up telling the person the server is silent.
+
+**It backs off.** After a recovery, or a suspicion the probe called off, the
+next one waits at least a minute, then doubles up to ten; any byte back resets
+the wait. A server that is really dead gets a reload every ten minutes and a
+line in the log each time, not a loop.
 
 ## Invariants
 
@@ -77,6 +99,11 @@ gets a reload every ten minutes and a line in the log each time, not a loop.
 - An answer that lands between two samples is an answer
   (*TestAnAnswerBetweenSamplesIsNotAMiss*). With only some traffic tunnelled,
   the engine's own lookups may be all that goes through `PROXY`.
+- A probe that answers calls the reload off; one that fails confirms it; with
+  no probe configured nothing is sent (*TestAStallIsOnlyBelievedAfterAProbeFailsToo*).
+- The probe address never appears in a log line (same test), and only a web
+  address reaches the config (`test/mihomo_tun_config_test.dart`, *the watchdog
+  probe*).
 - `Recover` refuses when nothing is running
   (*TestRecoverWithoutARunningEngineRefuses*), so a watchdog tick after a stop
   cannot start anything.
@@ -119,10 +146,18 @@ Not done: the observed failure had no path change to trigger on, and the
 watchdog covers path changes that do break the tunnel. Can be added on the
 same `Recover` if a network switch is ever seen to need it.
 
-### Probe with `URLTest` when traffic looks silent
+### Probe with `URLTest` instead of watching traffic
 
-Rejected: a request to a third-party host the user did not ask for (ADR-010),
-and it has false negatives. The user's own connections are already the probe.
+Rejected as the *signal*: a request on a timer to a host the user did not ask
+for (ADR-010), and it has false negatives. As a *confirmation* it is what the
+watchdog now does: a false negative costs the reload silence would have caused
+anyway, and a pass saves one.
+
+### Read the transport's own liveness
+
+A WireGuard handshake age is a fact, not a guess. Rejected for the reason
+ADR-010 gives: mihomo keeps the device unexported, and VLESS has no session to
+read.
 
 ## Evidence
 
@@ -155,8 +190,11 @@ line after `[recover]` in a real log is what confirms that a reload is enough.
 
 ## Where It Lives
 
-- `native/mihomocore/engine/watchdog.go` — the detector and its loop.
-- `native/mihomocore/engine/engine.go` — `Recover`, the remembered config.
-- `shared/apple/PacketTunnelProvider.swift` — `sleep()` and `wake()`, logging
-  only.
+- `native/mihomocore/engine/watchdog.go` — the detector, the probe, the pause,
+  the loop.
+- `native/mihomocore/engine/engine.go` — `Recover`, the remembered config and
+  its probe line.
+- `lib/core/mihomo_tun_config.dart` — the probe line;
+  `lib/state/connection_check_controller.dart` — re-applying it.
+- `shared/apple/PacketTunnelProvider.swift`, `MihomoVpnService.kt` — the pause.
 - Tests: `native/mihomocore/engine/watchdog_test.go`.

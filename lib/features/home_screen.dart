@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/country_flag.dart';
 import '../core/ds.dart';
 import '../core/on_demand.dart';
+import '../core/parsers/qr_payload.dart';
 import '../core/platform_support.dart';
 import '../core/profile.dart';
 import '../core/theme.dart';
@@ -431,6 +432,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _takeLaunchAction(String? action) {
+    if (action == null) return;
+    if (subscriptionInImportLink(action) case final link?) {
+      ref.read(launchActionProvider.notifier).consume();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        _push(StartScreen(link: link));
+      });
+      return;
+    }
     if (action != kLaunchServerPicker) return;
     ref.read(launchActionProvider.notifier).consume();
     final profile = ref.read(profilesControllerProvider).active;

@@ -47,6 +47,7 @@ var acceptedKeys = map[string]map[string]bool{
 		"auto-detect-interface":   true,
 		"mtu":                     true,
 	},
+	"anoya-probe":    {"url": true, "timeout-ms": true},
 	"proxies":        nil,
 	"proxy-groups":   nil,
 	"rule-providers": nil,

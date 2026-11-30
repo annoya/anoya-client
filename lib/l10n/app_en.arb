@@ -797,6 +797,17 @@
       }
     }
   },
+  "configTrafficResets": "{traffic} · resets {date}",
+  "@configTrafficResets": {
+    "placeholders": {
+      "traffic": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "configNoExpiryDate": "No expiry date given",
   "configActiveUntil": "Active until {date}",
   "@configActiveUntil": {

@@ -154,6 +154,33 @@ void main() {
     expect(find.text('Traffic'), findsOneWidget);
   });
 
+  testWidgets('a quota says when it resets, while that is still ahead', (
+    tester,
+  ) async {
+    final reset = inDays(3);
+    final date = lookupAppLocalizations(
+      const Locale('en'),
+    ).configDateShort(reset);
+    await plan(
+      tester,
+      SubscriptionInfo(usedBytes: 38, totalBytes: 100, refillsAt: reset),
+    );
+    expect(find.textContaining('· resets $date'), findsOneWidget);
+
+    await plan(
+      tester,
+      SubscriptionInfo(usedBytes: 38, totalBytes: 100, refillsAt: inDays(-1)),
+    );
+    expect(find.textContaining('resets'), findsNothing);
+
+    await plan(tester, SubscriptionInfo(usedBytes: 38, refillsAt: reset));
+    expect(
+      find.textContaining('resets'),
+      findsNothing,
+      reason: 'with no limit there is nothing to reset',
+    );
+  });
+
   group('this device', () {
     setUp(
       () => DeviceIdentityStore.debugCache(

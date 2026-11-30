@@ -23,6 +23,7 @@ class AppDelegate: FlutterAppDelegate {
     ) { [weak self] _ in
       self?.showMainWindow()
     }
+    addApplicationLifecycleDelegate(ImportLinks.shared)
     super.applicationDidFinishLaunching(notification)
   }
 

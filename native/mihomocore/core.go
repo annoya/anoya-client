@@ -47,6 +47,11 @@ func MihomoServerSilent() C.int {
 	return 0
 }
 
+//export MihomoSetWatchdogPaused
+func MihomoSetWatchdogPaused(paused C.int) {
+	engine.SetWatchdogPaused(paused != 0)
+}
+
 //export MihomoSetMemoryBudget
 func MihomoSetMemoryBudget(bytes C.longlong) {
 	engine.SetMemoryBudget(int64(bytes))

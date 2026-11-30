@@ -1074,6 +1074,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String configTrafficResets(String traffic, String date) {
+    return '$traffic · se reinicia el $date';
+  }
+
+  @override
   String get configNoExpiryDate => 'No se indicó fecha de caducidad';
 
   @override

@@ -1040,6 +1040,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String configTrafficResets(String traffic, String date) {
+    return '$traffic · $date 重置';
+  }
+
+  @override
   String get configNoExpiryDate => '未提供到期日期';
 
   @override

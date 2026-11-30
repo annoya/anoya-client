@@ -72,6 +72,32 @@ void main() {
 
     expect(c.read(launchActionProvider), kLaunchServerPicker);
   });
+
+  test('an import link handed to the running app becomes the action', () async {
+    const link = 'anoya://install-config?url=https://panel.example/sub/a';
+    final c = container();
+    c.read(desktopNoticesProvider);
+
+    await messenger.handlePlatformMessage(
+      'vpn/notify',
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('open', link),
+      ),
+      (_) {},
+    );
+
+    expect(c.read(launchActionProvider), link);
+  });
+
+  test(
+    'an import link a desktop was started with is found among its arguments',
+    () {
+      const link = 'anoya://install-config?url=https://panel.example/sub/a';
+      expect(importLinkIn(['--hidden', link]), link);
+      expect(importLinkIn(['--hidden']), isNull);
+      expect(importLinkIn(['anoya://ruleset/add/AbCd']), isNull);
+    },
+  );
 }
 
 class _Core extends VpnCore {

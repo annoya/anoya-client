@@ -942,4 +942,66 @@ proxies:
       expect(tun['stack'], 'gvisor');
     });
   });
+  group('the watchdog probe', () {
+    const body = '''
+proxies:
+  - {name: A, type: trojan, server: a.example, port: 443, password: p}
+''';
+    final loc = parseSubscriptionBody(body).locations.single;
+
+    test('rides the config on its own line, with the check\'s address', () {
+      final yaml = mihomoTunConfigYaml(
+        loc,
+        probeUrl: 'https://www.gstatic.com/generate_204',
+        probeTimeout: const Duration(seconds: 7),
+      );
+      expect(
+        yaml.split('\n').first,
+        'anoya-probe: {url: "https://www.gstatic.com/generate_204", '
+        'timeout-ms: 7000}',
+      );
+      final probe = (loadYaml(yaml) as YamlMap)['anoya-probe'] as YamlMap;
+      expect(probe['url'], 'https://www.gstatic.com/generate_204');
+      expect(probe['timeout-ms'], 7000);
+    });
+
+    test(
+      'with the check switched off there is no line, so nothing is sent',
+      () {
+        expect(mihomoTunConfigYaml(loc), isNot(contains('anoya-probe')));
+      },
+    );
+
+    test('an address that is not a web address never reaches the config', () {
+      for (final url in [
+        'https://x.example/\nexternal-controller: 0.0.0.0:9090',
+        'https://x.example/ a',
+        'ftp://x.example/',
+        'x.example',
+      ]) {
+        final yaml = mihomoTunConfigYaml(loc, probeUrl: url);
+        expect(yaml, isNot(contains('anoya-probe')), reason: url);
+        expect(yaml, isNot(contains('external-controller')), reason: url);
+      }
+    });
+
+    test('a subscription run by its own rules has no PROXY to probe', () {
+      final parsed = parseSubscriptionBody('''
+proxies:
+  - {name: A, type: trojan, server: a.example, port: 443, password: p}
+proxy-groups:
+  - {name: Main, type: select, proxies: [A]}
+rules:
+  - MATCH,Main
+''');
+      final yaml = mihomoTunConfigYaml(
+        parsed.locations.first,
+        clashPlan: parsed.plan,
+        planLocations: parsed.locations,
+        probeUrl: 'https://www.gstatic.com/generate_204',
+      );
+      expect(parsed.plan, isNotNull);
+      expect(yaml, isNot(contains('anoya-probe')));
+    });
+  });
 }

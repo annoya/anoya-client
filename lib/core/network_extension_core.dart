@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/services.dart';
 
 import 'app_version.dart';
+import 'connection_check.dart';
 import 'control_transport.dart';
 import 'dns_plan.dart';
 import 'log.dart';
@@ -184,6 +185,7 @@ class NetworkExtensionCore implements VpnCore {
         ...?config.routing?.lists,
         ...?config.plan?.lists,
       ]);
+      final check = await ConnectionCheckStore.load();
       return {
         'config': mihomoTunConfigYaml(
           location,
@@ -207,6 +209,8 @@ class NetworkExtensionCore implements VpnCore {
           strictRoute: config.dnsProtection,
           dnsDecoy: Platform.isAndroid ? kAndroidDnsDecoy : null,
           mtu: Platform.isAndroid ? kAndroidTunMtu : kTunMtu,
+          probeUrl: check.enabled ? check.url : '',
+          probeTimeout: check.timeout,
         ),
         'notice': jsonEncode(
           tunnelNotice(

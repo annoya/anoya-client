@@ -120,6 +120,14 @@ static void action_invoked_cb(GDBusConnection* bus, const gchar* sender,
                                   nullptr, nullptr);
 }
 
+void notifier_open(Notifier* self, const gchar* link) {
+  gtk_widget_show(GTK_WIDGET(self->window));
+  gtk_window_present(self->window);
+  g_autoptr(FlValue) value = fl_value_new_string(link);
+  fl_method_channel_invoke_method(self->channel, "open", value, nullptr,
+                                  nullptr, nullptr);
+}
+
 static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                            gpointer user_data) {
   Notifier* self = static_cast<Notifier*>(user_data);

@@ -150,4 +150,38 @@ void main() {
       );
     });
   });
+
+  group('our own import link', () {
+    const url = 'https://panel.example/api/sub/abc123';
+
+    test(
+      'gives up the subscription address, encoded or as panels paste it',
+      () {
+        for (final link in [
+          'anoya://install-config?url=${Uri.encodeComponent(url)}',
+          'anoya://install-config?url=$url',
+          'ANOYA://Install-Config?url=$url',
+        ]) {
+          expect(subscriptionInImportLink(link), url, reason: link);
+        }
+      },
+    );
+
+    test('is read from a paste like any client link', () {
+      expect(unwrapImportLink('anoya://install-config?url=$url'), url);
+    });
+
+    test('carries nothing but a web address', () {
+      for (final link in [
+        'anoya://install-config',
+        'anoya://install-config?url=vless://uuid@1.2.3.4:443',
+        'anoya://install-config?url=%zz',
+        'anoya://ruleset/add/AbCd',
+        'clash://install-config?url=$url',
+        'https://panel.example/api/sub/abc123',
+      ]) {
+        expect(subscriptionInImportLink(link), isNull, reason: link);
+      }
+    });
+  });
 }

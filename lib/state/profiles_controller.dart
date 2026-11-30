@@ -686,13 +686,17 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     RoutingPrefs before,
     RoutingPrefs after,
   ) async {
+    if (_engineInputs(before) == _engineInputs(after)) {
+      return syncTunnelConfig();
+    }
+    return reapplyTunnelConfig();
+  }
+
+  Future<void> reapplyTunnelConfig() async {
     final core = ref.read(vpnCoreProvider);
     var p = state.active;
     final selection = state.selectionId;
-    if (core.status != VpnStatus.connected ||
-        p == null ||
-        selection == null ||
-        _engineInputs(before) == _engineInputs(after)) {
+    if (core.status != VpnStatus.connected || p == null || selection == null) {
       return syncTunnelConfig();
     }
     state = state.copyWith(switching: true);

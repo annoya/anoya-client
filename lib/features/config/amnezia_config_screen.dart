@@ -64,8 +64,13 @@ class AmneziaConfigScreen extends ConsumerWidget {
           ),
         ),
     ];
-    if (rows.isEmpty) return null;
-    return PlanGroup(caption: l10n.configSectionSubscription, rows: rows);
+    final support = account.telegramUrl;
+    if (rows.isEmpty && support.isEmpty) return null;
+    return PlanGroup(
+      caption: l10n.configSectionSubscription,
+      rows: rows,
+      supportUrl: support,
+    );
   }
 }
 

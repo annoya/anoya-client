@@ -11,14 +11,14 @@ import 'package:anoya/features/start_screen.dart';
 import 'package:anoya/l10n/l10n.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {String? link}) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
           theme: buildAppTheme(Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const StartScreen(),
+          home: StartScreen(link: link),
         ),
       ),
     );
@@ -26,6 +26,17 @@ void main() {
   }
 
   Finder chip(String text) => find.textContaining(text);
+
+  testWidgets('an import link fills the field and waits for Continue', (
+    tester,
+  ) async {
+    await pump(tester, link: 'https://panel.example/api/sub/abc123');
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'https://panel.example/api/sub/abc123',
+    );
+    expect(chip('panel.example'), findsWidgets);
+  });
 
   testWidgets('a recognised link is confirmed immediately', (tester) async {
     await pump(tester);

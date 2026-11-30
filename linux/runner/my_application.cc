@@ -116,6 +116,26 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
+static void my_application_open(GApplication* application, GFile** files,
+                                gint n_files, const gchar* hint) {
+  MyApplication* self = MY_APPLICATION(application);
+  if (self->notifier == nullptr) {
+    g_application_activate(application);
+    return;
+  }
+  for (gint i = 0; i < n_files; i++) {
+    g_autofree gchar* link = g_file_get_uri(files[i]);
+    notifier_open(self->notifier, link);
+  }
+}
+
+static const gchar* import_link_in(gchar** arguments) {
+  for (gchar** argument = arguments; *argument != nullptr; argument++) {
+    if (g_ascii_strncasecmp(*argument, "anoya:", 6) == 0) return *argument;
+  }
+  return nullptr;
+}
+
 // Implements GApplication::local_command_line.
 static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
@@ -131,7 +151,14 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
+  const gchar* link = import_link_in(self->dart_entrypoint_arguments);
+  if (link != nullptr && g_application_get_is_remote(application)) {
+    g_autoptr(GFile) file = g_file_new_for_uri(link);
+    GFile* files[] = {file};
+    g_application_open(application, files, 1, "");
+  } else {
+    g_application_activate(application);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -164,6 +191,7 @@ static void my_application_dispose(GObject* object) {
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
@@ -183,9 +211,10 @@ MyApplication* my_application_new() {
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
 #if GLIB_CHECK_VERSION(2, 74, 0)
-                                     G_APPLICATION_DEFAULT_FLAGS,
+                                     G_APPLICATION_DEFAULT_FLAGS |
 #else
-                                     G_APPLICATION_FLAGS_NONE,
+                                     G_APPLICATION_FLAGS_NONE |
 #endif
+                                         G_APPLICATION_HANDLES_OPEN,
                                      nullptr));
 }

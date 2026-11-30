@@ -268,6 +268,7 @@
   "configUsedNoLimit": "Usado: {used} · sin límite",
   "configTraffic": "Tráfico",
   "configTrafficUsedOf": "{used} de {total}",
+  "configTrafficResets": "{traffic} · se reinicia el {date}",
   "configNoExpiryDate": "No se indicó fecha de caducidad",
   "configActiveUntil": "Activa hasta el {date}",
   "configTermLeft": "{days, plural, =0{Termina hoy} =1{Queda 1 día} other{Quedan {days} días}}",

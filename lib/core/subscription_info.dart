@@ -8,6 +8,7 @@ class SubscriptionInfo {
     this.usedBytes = 0,
     this.totalBytes = 0,
     this.expiresAt,
+    this.refillsAt,
     this.announce = '',
     this.supportUrl = '',
     this.renewUrl = '',
@@ -26,6 +27,8 @@ class SubscriptionInfo {
   final int totalBytes;
 
   final DateTime? expiresAt;
+
+  final DateTime? refillsAt;
 
   final String announce;
 
@@ -61,6 +64,7 @@ class SubscriptionInfo {
     if (usedBytes > 0) 'used_bytes': usedBytes,
     if (totalBytes > 0) 'total_bytes': totalBytes,
     if (expiresAt != null) 'expires_at': expiresAt!.toIso8601String(),
+    if (refillsAt != null) 'refills_at': refillsAt!.toIso8601String(),
     if (announce.isNotEmpty) 'announce': announce,
     if (supportUrl.isNotEmpty) 'support_url': supportUrl,
     if (renewUrl.isNotEmpty) 'renew_url': renewUrl,
@@ -75,6 +79,7 @@ class SubscriptionInfo {
     usedBytes: j['used_bytes'] as int? ?? 0,
     totalBytes: j['total_bytes'] as int? ?? 0,
     expiresAt: DateTime.tryParse(j['expires_at'] as String? ?? ''),
+    refillsAt: DateTime.tryParse(j['refills_at'] as String? ?? ''),
     announce: j['announce'] as String? ?? '',
     supportUrl: j['support_url'] as String? ?? '',
     renewUrl: j['renew_url'] as String? ?? '',
@@ -87,6 +92,9 @@ class SubscriptionInfo {
   factory SubscriptionInfo.fromHeaders(Map<String, String> headers) {
     final user = _userInfo(headers['subscription-userinfo'] ?? '');
     final expire = user['expire'] ?? 0;
+    final refill = int.tryParse(
+      (headers['subscription-refill-date'] ?? '').trim(),
+    );
     return SubscriptionInfo(
       title: _text(headers['profile-title']),
       usedBytes: (user['upload'] ?? 0) + (user['download'] ?? 0),
@@ -94,6 +102,12 @@ class SubscriptionInfo {
       expiresAt: expire > 0
           ? DateTime.fromMillisecondsSinceEpoch(
               expire * 1000,
+              isUtc: true,
+            ).toLocal()
+          : null,
+      refillsAt: refill != null && refill > 0
+          ? DateTime.fromMillisecondsSinceEpoch(
+              refill * 1000,
               isUtc: true,
             ).toLocal()
           : null,

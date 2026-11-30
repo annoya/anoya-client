@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -85,8 +86,14 @@ class ConnectionCheckController extends Notifier<ConnectionCheckState>
 
   Future<void> _save(ConnectionCheckPrefs next) async {
     await ready;
+    final before = state.prefs;
     state = state.copyWith(prefs: next);
     await ConnectionCheckStore.save(next);
+    final profiles = ref.read(profilesControllerProvider);
+    if (jsonEncode(before.toJson()) != jsonEncode(next.toJson()) &&
+        !(profiles.active?.usesSubscriptionRules ?? false)) {
+      await ref.read(profilesControllerProvider.notifier).reapplyTunnelConfig();
+    }
   }
 
   int _run = 0;

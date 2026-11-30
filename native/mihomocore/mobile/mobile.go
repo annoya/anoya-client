@@ -45,6 +45,8 @@ func SetEngineLog(path string) { engine.SetEngineLog(path) }
 
 func ServerSilent() bool { return engine.ServerSilent() }
 
+func SetWatchdogPaused(paused bool) { engine.SetWatchdogPaused(paused) }
+
 func Start(fd int, configYAML string) error {
 	return closeUnclaimed(fd, engine.Start(fd, configYAML))
 }

@@ -23,10 +23,8 @@ final class TunnelNotifications: NSObject, UNUserNotificationCenterDelegate {
         return action
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse,
-                                withCompletionHandler completionHandler: @escaping () -> Void) {
-        if let action = response.notification.request.content.userInfo["action"] as? String {
+    func offer(_ action: String?) {
+        if let action {
             lock.lock(); pending = action; lock.unlock()
         }
         #if os(macOS)
@@ -36,6 +34,12 @@ final class TunnelNotifications: NSObject, UNUserNotificationCenterDelegate {
             NSApp.activate(ignoringOtherApps: true)
         }
         #endif
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        offer(response.notification.request.content.userInfo["action"] as? String)
         completionHandler()
     }
 
@@ -45,6 +49,34 @@ final class TunnelNotifications: NSObject, UNUserNotificationCenterDelegate {
         completionHandler([.banner, .list, .sound])
     }
 }
+
+final class ImportLinks: NSObject {
+    static let shared = ImportLinks()
+
+    private func accept(_ urls: [URL]) -> Bool {
+        guard let link = urls.first(where: { $0.scheme?.lowercased() == "anoya" }) else { return false }
+        TunnelNotifications.shared.offer(link.absoluteString)
+        return true
+    }
+}
+
+#if os(macOS)
+extension ImportLinks: FlutterAppLifecycleDelegate {
+    func handleOpen(_ urls: [URL]) -> Bool { accept(urls) }
+}
+#else
+extension ImportLinks: FlutterSceneLifeCycleDelegate {
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+               options connectionOptions: UIScene.ConnectionOptions?) -> Bool {
+        _ = accept(connectionOptions?.urlContexts.map(\.url) ?? [])
+        return false
+    }
+
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) -> Bool {
+        accept(URLContexts.map(\.url))
+    }
+}
+#endif
 
 enum VpnChannel {
     static func register(messenger: FlutterBinaryMessenger) {

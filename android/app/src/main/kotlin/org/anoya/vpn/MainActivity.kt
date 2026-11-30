@@ -27,11 +27,21 @@ class MainActivity : FlutterActivity() {
 
     private fun takeAction(intent: Intent?) {
         intent?.getStringExtra(EXTRA_ACTION)?.let { VpnChannel.launchAction = it }
+        takeImportLink(intent)
+    }
+
+    private fun takeImportLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val link = intent.data?.takeIf { it.scheme == IMPORT_SCHEME } ?: return
+        intent.data = null
+        VpnChannel.launchAction = link.toString()
     }
 
     companion object {
         const val EXTRA_ACTION = "org.anoya.vpn.ACTION"
         const val ACTION_SERVER_PICKER = "server_picker"
+        const val IMPORT_SCHEME = "anoya"
     }
 
     override fun onResume() {

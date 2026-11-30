@@ -613,7 +613,8 @@ key and a panel subscription, **Account** for a self-hosted server. It sits
 under the header and its alerts, above Routing, and carries, each only when
 stated: the subscription's message (a panel's `announce`), a status row (a
 self-hosted account that is neither active nor expired), the term, traffic
-(with a bar when there is a limit), and devices (Amnezia's "5 of 7 used"; a
+(with a bar when there is a limit, and "· resets 1 Dec 2026" when the panel
+sends `subscription-refill-date` and the date is ahead), and devices (Amnezia's "5 of 7 used"; a
 panel's "No free slots" once its limit is reached, since it sends no count). The term is in words — "46 days left" /
 "Active until 12 Dec 2026", "Ends today" on the last day, "Subscription has
 expired" / "Ended on …" once the date has passed, "No expiry date given" when a
@@ -689,6 +690,9 @@ range syntax is a way to make the check silently meaningless.
 
 It runs when the session comes up — including a session the system raised by
 itself, which is the one nobody is watching — and on demand from the button.
+The tunnel's own watchdog sends the same probe, to the same address, before it
+reloads an engine that looks silent, and leaves the engine alone when it answers
+(ADR-014). With the check switched off it sends nothing either.
 Not immediately, and not once: "connected" and "carrying traffic" are separated
 by a handshake, and an AmneziaWG peer only starts one when the first packet asks
 for it — with a retry at `RekeyTimeout`, five seconds, exactly the probe's own
@@ -755,6 +759,11 @@ screen says so in as many words.
     `v2rayng://install-config` and the like — are unwrapped to the address
     inside. A paste goes through the same unwrapping. Schemes we read
     ourselves are never unwrapped.
+
+    Our own, `anoya://install-config?url=<subscription>`, is also registered
+    with the system on every platform, for a panel's "add to app" button: it
+    opens the app on this screen with the address in the field, and the user
+    presses Continue, as after a scan (ADR-030).
   - **A subscription key shown as a series of QR codes**: the key's
     provider app cuts the key (without `vpn://`) into 850-byte parts, each
     framed as `qint16 1984 · quint8 count · quint8 index · QByteArray part`

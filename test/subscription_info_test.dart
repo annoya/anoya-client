@@ -93,6 +93,7 @@ void main() {
       'sub-expire-button-link': 'https://pay.example/renew',
       'profile-web-page-url': 'https://w.example',
       'profile-update-interval': '12',
+      'subscription-refill-date': '1796083200',
     });
     final back = SubscriptionInfo.fromJson(info.toJson());
     expect(back.title, info.title);
@@ -104,6 +105,24 @@ void main() {
     expect(back.renewUrl, 'https://pay.example/renew');
     expect(back.webPageUrl, info.webPageUrl);
     expect(back.updateInterval, info.updateInterval);
+    expect(back.refillsAt, info.refillsAt);
+  });
+
+  test('the traffic reset date is read from Remnawave\'s header', () {
+    final info = SubscriptionInfo.fromHeaders({
+      'subscription-userinfo': 'upload=0; download=5; total=10; expire=0',
+      'subscription-refill-date': '1796083200',
+    });
+    expect(info.refillsAt!.toUtc(), DateTime.utc(2026, 12, 1));
+    for (final raw in ['', '0', 'soon']) {
+      expect(
+        SubscriptionInfo.fromHeaders({
+          'subscription-refill-date': raw,
+        }).refillsAt,
+        isNull,
+        reason: raw,
+      );
+    }
   });
 
   test('the renew link is taken over https only', () {

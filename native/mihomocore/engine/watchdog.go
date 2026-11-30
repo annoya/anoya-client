@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -132,6 +133,32 @@ func destination(m *C.Metadata) string {
 
 var watchdogStop chan struct{}
 
+var watchdogPaused atomic.Bool
+
+func SetWatchdogPaused(paused bool) {
+	if watchdogPaused.Swap(paused) == paused {
+		return
+	}
+	if paused {
+		log.Infoln("[watchdog] paused: the device is asleep or has no network")
+	} else {
+		log.Infoln("[watchdog] resumed")
+	}
+}
+
+type urlTester func(name, url string, timeoutMs int) (int, error)
+
+func stallConfirmed(p probe, test urlTester) (confirmed bool, detail string) {
+	if p.URL == "" {
+		return true, ""
+	}
+	delay, err := test(watchedGroup, p.URL, p.TimeoutMs)
+	if err != nil {
+		return true, "a probe failed too: " + briefError(err)
+	}
+	return false, fmt.Sprintf("a probe answered in %d ms", delay)
+}
+
 var serverSilent atomic.Bool
 
 func ServerSilent() bool { return serverSilent.Load() }
@@ -178,6 +205,7 @@ func runWatchdog(stop <-chan struct{}) {
 	episode := &silenceEpisode{}
 	backoff := minRecoverBackoff
 	var notBefore time.Time
+	wasPaused := false
 	for {
 		select {
 		case <-stop:
@@ -188,6 +216,14 @@ func runWatchdog(stop <-chan struct{}) {
 				lastRotate = now
 			}
 			memory.check(now)
+			if watchdogPaused.Load() {
+				wasPaused = true
+				continue
+			}
+			if wasPaused {
+				wasPaused = false
+				detector = newStallDetector(now)
+			}
 			answeredBefore := detector.lastAnswer
 			stalled, unanswered := detector.observe(now, watchedSamples())
 			if detector.lastAnswer.After(answeredBefore) {
@@ -199,10 +235,33 @@ func runWatchdog(stop <-chan struct{}) {
 			if !stalled || now.Before(notBefore) {
 				continue
 			}
-			log.Warnln("[watchdog] nothing came back through %s for %s, %d destination(s) unanswered",
-				watchedGroup, now.Sub(detector.lastAnswer).Round(time.Second), unanswered)
-			journal("watchdog: nothing came back through %s for %s, %d destination(s) unanswered; reloading the engine",
-				watchedGroup, now.Sub(detector.lastAnswer).Round(time.Second), unanswered)
+			silence := now.Sub(detector.lastAnswer).Round(time.Second)
+			confirmed, detail := stallConfirmed(runningProbe(), URLTest)
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if !confirmed {
+				log.Infoln("[watchdog] nothing came back through %s for %s, %d destination(s) unanswered, but %s; the engine is left alone",
+					watchedGroup, silence, unanswered, detail)
+				journal("watchdog: nothing came back through %s for %s, but %s; the engine is left alone",
+					watchedGroup, silence, detail)
+				if episode.answered() {
+					journal("watchdog: the server answers again")
+				}
+				notBefore = now.Add(backoff)
+				backoff = min(backoff*2, maxRecoverBackoff)
+				detector = newStallDetector(time.Now())
+				continue
+			}
+			if detail != "" {
+				detail = "; " + detail
+			}
+			log.Warnln("[watchdog] nothing came back through %s for %s, %d destination(s) unanswered%s",
+				watchedGroup, silence, unanswered, detail)
+			journal("watchdog: nothing came back through %s for %s, %d destination(s) unanswered%s; reloading the engine",
+				watchedGroup, silence, unanswered, detail)
 			if episode.stalled() {
 				journal("watchdog: still silent after a reload; the person is told")
 			}

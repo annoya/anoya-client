@@ -23,7 +23,8 @@ class DesktopNotices {
 
   void start() {
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'clicked' && call.arguments is String) {
+      if ((call.method == 'clicked' || call.method == 'open') &&
+          call.arguments is String) {
         _ref.read(launchActionProvider.notifier).take(call.arguments as String);
       }
       return null;

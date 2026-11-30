@@ -2,13 +2,27 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <string.h>
+
+#include <string>
+#include <vector>
+
 #include "clipboard_history_paste.h"
 #include "flutter_window.h"
 #include "utils.h"
 
 namespace {
 
-void ActivateRunningInstance() {
+std::string ImportLinkIn(const std::vector<std::string>& arguments) {
+  for (const std::string& argument : arguments) {
+    if (_strnicmp(argument.c_str(), "anoya:", 6) == 0) {
+      return argument;
+    }
+  }
+  return std::string();
+}
+
+void ActivateRunningInstance(const std::string& link) {
   HWND existing = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Anoya");
   if (!existing) {
     return;
@@ -16,7 +30,15 @@ void ActivateRunningInstance() {
   DWORD pid = 0;
   ::GetWindowThreadProcessId(existing, &pid);
   ::AllowSetForegroundWindow(pid);
-  ::PostMessageW(existing, FlutterWindow::ShowWindowMessage(), 0, 0);
+  if (link.empty()) {
+    ::PostMessageW(existing, FlutterWindow::ShowWindowMessage(), 0, 0);
+    return;
+  }
+  COPYDATASTRUCT data = {};
+  data.dwData = FlutterWindow::kOpenLinkData;
+  data.cbData = static_cast<DWORD>(link.size());
+  data.lpData = const_cast<char*>(link.data());
+  ::SendMessageW(existing, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data));
 }
 
 }  // namespace
@@ -26,7 +48,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   HANDLE instance_mutex =
       ::CreateMutexW(nullptr, TRUE, L"Local\\Anoya.SingleInstance");
   if (instance_mutex && ::GetLastError() == ERROR_ALREADY_EXISTS) {
-    ActivateRunningInstance();
+    ActivateRunningInstance(ImportLinkIn(GetCommandLineArguments()));
     ::CloseHandle(instance_mutex);
     return EXIT_SUCCESS;
   }

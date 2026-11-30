@@ -11,8 +11,9 @@ import 'core/app_prefs.dart';
 import 'core/app_version.dart';
 import 'core/log.dart';
 import 'core/platform_support.dart';
+import 'state/launch_action.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
@@ -32,5 +33,14 @@ Future<void> main() async {
         FocusHighlightStrategy.alwaysTraditional;
   }
   Log.i('app started · $appVersionLabel');
-  runApp(const ProviderScope(child: VpnApp()));
+  final link = importLinkIn(arguments);
+  runApp(
+    ProviderScope(
+      overrides: [
+        if (link != null)
+          launchActionProvider.overrideWith(() => LaunchActionController(link)),
+      ],
+      child: const VpnApp(),
+    ),
+  );
 }

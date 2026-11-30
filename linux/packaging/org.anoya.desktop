@@ -2,8 +2,9 @@
 Type=Application
 Name=Anoya
 Comment=VPN client
-Exec=/opt/anoya/anoya
+Exec=/opt/anoya/anoya %u
 Icon=anoya
 Terminal=false
 Categories=Network;
+MimeType=x-scheme-handler/anoya;
 StartupWMClass=org.anoya

@@ -136,6 +136,30 @@ void main() {
       expect(updated.amnezia!.account.maxDevices, 7);
     });
 
+    test(
+      'the support Telegram becomes a t.me link that survives a save',
+      () async {
+        final gw = _FakeGateway(
+          accountBody: {
+            'support_info': {
+              'telegram': '@amnezia_support_bot',
+              'email': 'support@example.com',
+            },
+          },
+        );
+        final updated = await AmneziaSource(profile(), gateway: gw).refresh();
+        final account = updated.amnezia!.account;
+
+        expect(account.telegram, 'amnezia_support_bot');
+        expect(account.telegramUrl, 'https://t.me/amnezia_support_bot');
+        expect(
+          AmneziaAccount.fromJson(account.toJson()).telegramUrl,
+          'https://t.me/amnezia_support_bot',
+        );
+        expect(const AmneziaAccount().telegramUrl, isEmpty);
+      },
+    );
+
     test('a subscription offering nowhere gets no invented location', () async {
       final gw = _FakeGateway(
         accountBody: {

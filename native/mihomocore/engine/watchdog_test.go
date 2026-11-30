@@ -10,6 +10,7 @@ import (
 
 	"github.com/metacubex/mihomo/adapter/outbound"
 	C "github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
@@ -250,5 +251,65 @@ func TestStoppingTheEngineClearsTheReport(t *testing.T) {
 	stopWatchdog()
 	if ServerSilent() {
 		t.Fatal("a stopped tunnel has no silent server to report")
+	}
+}
+
+func TestAStallIsOnlyBelievedAfterAProbeFailsToo(t *testing.T) {
+	asked := 0
+	answers := func(name, url string, timeoutMs int) (int, error) {
+		asked++
+		if name != watchedGroup || url != "https://probe.example/204" || timeoutMs != 5000 {
+			t.Fatalf("probed %s %s %d", name, url, timeoutMs)
+		}
+		return 143, nil
+	}
+	silent := func(string, string, int) (int, error) {
+		return 0, errors.New(`Head "https://probe.example/204": context deadline exceeded`)
+	}
+	p := probe{URL: "https://probe.example/204", TimeoutMs: 5000}
+
+	if confirmed, detail := stallConfirmed(p, answers); confirmed || !strings.Contains(detail, "143 ms") {
+		t.Fatalf("confirmed=%v detail=%q: a probe that answers must call the reload off", confirmed, detail)
+	}
+	confirmed, detail := stallConfirmed(p, silent)
+	if !confirmed {
+		t.Fatal("a probe that fails too confirms the stall")
+	}
+	if strings.Contains(detail, "probe.example") {
+		t.Fatalf("the probe address must stay out of the log: %q", detail)
+	}
+	if confirmed, _ := stallConfirmed(probe{}, answers); !confirmed || asked != 1 {
+		t.Fatalf("confirmed=%v asked=%d: with the check switched off nothing is sent and the silence decides", confirmed, asked)
+	}
+}
+
+func TestTheProbeRidesTheConfigOnItsOwnLine(t *testing.T) {
+	const line = `anoya-probe: {url: "https://probe.example/204", timeout-ms: 7000}`
+	want := probe{URL: "https://probe.example/204", TimeoutMs: 7000}
+	for _, cfg := range []string{
+		line + "\nlog-level: silent\n",
+		"log-level: silent\n" + line + "\nipv6: true\n",
+		"log-level: silent\n" + line,
+	} {
+		if got := probeIn(cfg); got != want {
+			t.Fatalf("probeIn = %+v, want %+v in %q", got, want, cfg)
+		}
+	}
+	for _, cfg := range []string{
+		"log-level: silent\n",
+		"rules:\n  - anoya-probe: {url: x}\n",
+		"anoya-probe: [not, a, mapping]\n",
+	} {
+		if got := probeIn(cfg); got != (probe{}) {
+			t.Fatalf("probeIn = %+v, want none in %q", got, cfg)
+		}
+	}
+
+	configureEngineGlobals()
+	const cfg = "log-level: silent\n" + line + "\n" +
+		"geox-url:\n  geoip: ''\n  geosite: ''\n  mmdb: ''\n  asn: ''\n" +
+		"tun:\n  enable: true\n  stack: gvisor\n"
+	if _, err := executor.ParseWithBytes([]byte(cfg)); err != nil {
+		t.Fatalf("the engine must ignore the probe line: %v", err)
 	}
 }

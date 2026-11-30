@@ -101,6 +101,10 @@ TrayIcon::TrayIcon(HWND owner, flutter::BinaryMessenger* messenger, std::wstring
   AddIcon();
 }
 
+void TrayIcon::OpenLink(const std::string& link) {
+  notify_channel_->InvokeMethod("open", std::make_unique<flutter::EncodableValue>(link));
+}
+
 TrayIcon::~TrayIcon() {
   KillTimer(owner_, kWinkTimerId);
   if (added_) {

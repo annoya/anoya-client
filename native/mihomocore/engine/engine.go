@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/metacubex/mihomo/common/yaml"
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
@@ -57,6 +58,43 @@ type appliedConfig struct {
 	fd        int
 	ownDevice bool
 	yaml      string
+	probe     probe
+}
+
+type probe struct {
+	URL       string `yaml:"url"`
+	TimeoutMs int    `yaml:"timeout-ms"`
+}
+
+const probeKey = "anoya-probe:"
+
+func probeIn(configYAML string) probe {
+	start := 0
+	if !strings.HasPrefix(configYAML, probeKey) {
+		i := strings.Index(configYAML, "\n"+probeKey)
+		if i < 0 {
+			return probe{}
+		}
+		start = i + 1
+	}
+	line := configYAML[start+len(probeKey):]
+	if end := strings.IndexByte(line, '\n'); end >= 0 {
+		line = line[:end]
+	}
+	var p probe
+	if err := yaml.Unmarshal([]byte(line), &p); err != nil {
+		return probe{}
+	}
+	return p
+}
+
+func runningProbe() probe {
+	mu.Lock()
+	defer mu.Unlock()
+	if running == nil {
+		return probe{}
+	}
+	return running.probe
 }
 
 var running *appliedConfig
@@ -80,7 +118,7 @@ func start(fd int, ownDevice bool, configYAML string) error {
 		journal("engine start failed: %s", err)
 		return err
 	}
-	running = &appliedConfig{fd: fd, ownDevice: ownDevice, yaml: configYAML}
+	running = &appliedConfig{fd: fd, ownDevice: ownDevice, yaml: configYAML, probe: probeIn(configYAML)}
 	startWatchdog()
 	return nil
 }
@@ -118,7 +156,7 @@ func reload(fd int, ownDevice bool, configYAML string, through string) error {
 		journal("engine reload failed: %s", err)
 		return err
 	}
-	running = &appliedConfig{fd: fd, ownDevice: ownDevice, yaml: configYAML}
+	running = &appliedConfig{fd: fd, ownDevice: ownDevice, yaml: configYAML, probe: probeIn(configYAML)}
 	if through == "" && onlyServersChanged {
 		through = anyServer
 	}

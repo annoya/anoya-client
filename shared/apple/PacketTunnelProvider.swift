@@ -138,11 +138,25 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func sleep(completionHandler: @escaping () -> Void) {
         log("sleep · \(Self.memoryFootprint())")
+        pauseWatchdog(asleep: true)
         completionHandler()
     }
 
     override func wake() {
         log("wake · \(Self.memoryFootprint()) · network: \(lastPath ?? "unknown")")
+        pauseWatchdog(asleep: false)
+    }
+
+    private var asleep = false
+    private var offline = false
+
+    private func pauseWatchdog(asleep: Bool? = nil, offline: Bool? = nil) {
+        let paused = stateLock.withLock {
+            if let asleep { self.asleep = asleep }
+            if let offline { self.offline = offline }
+            return self.asleep || self.offline
+        }
+        MihomoSetWatchdogPaused(paused ? 1 : 0)
     }
 
     private var startedAt: Date? {
@@ -164,6 +178,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
+            self.pauseWatchdog(offline: path.status != .satisfied)
             let text = Self.describe(path)
             guard text != self.lastPath else { return }
             self.lastPath = text

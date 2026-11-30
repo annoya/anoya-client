@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'clash_plan.dart';
 import 'corp_domains.dart';
 import 'dns_plan.dart';
@@ -25,6 +27,8 @@ String mihomoTunConfigYaml(
   bool strictRoute = false,
   String? dnsDecoy,
   int mtu = kTunMtu,
+  String probeUrl = '',
+  Duration probeTimeout = const Duration(seconds: 5),
 }) {
   final proxyLines = <String>[];
   final groupLines = <String>[];
@@ -96,6 +100,9 @@ String mihomoTunConfigYaml(
       (routing?.rules.any((r) => r.needsGeoData && r.isValid) ?? false) ||
       (clashPlan?.rules.any((r) => r.needsGeoData) ?? false);
   final lines = <String>[
+    if (parts == null && isProbeUrl(probeUrl))
+      'anoya-probe: {url: ${jsonEncode(probeUrl)}, '
+          'timeout-ms: ${probeTimeout.inMilliseconds}}',
     collectLogs ? 'log-level: debug' : 'log-level: silent',
     'mode: rule',
     'profile:',
@@ -216,6 +223,14 @@ String mihomoTunConfigYaml(
 const kGroupName = 'group';
 
 const kTunnelOutbound = 'PROXY';
+
+bool isProbeUrl(String url) {
+  if (url.isEmpty || url.contains(RegExp(r'[\x00-\x20\x7f]'))) return false;
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      (uri.scheme == 'http' || uri.scheme == 'https') &&
+      uri.host.isNotEmpty;
+}
 
 const kMinGroupInterval = Duration(minutes: 5);
 

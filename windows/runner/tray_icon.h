@@ -18,6 +18,8 @@ class TrayIcon {
 
   bool HandleMessage(UINT message, WPARAM wparam, LPARAM lparam);
 
+  void OpenLink(const std::string& link);
+
   std::function<void()> on_toggle_window;
   std::function<void()> on_show_window;
   std::function<void()> on_quit;

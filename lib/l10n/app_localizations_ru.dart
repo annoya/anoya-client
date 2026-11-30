@@ -1104,6 +1104,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String configTrafficResets(String traffic, String date) {
+    return '$traffic · обнулится $date';
+  }
+
+  @override
   String get configNoExpiryDate => 'Дата окончания не указана';
 
   @override

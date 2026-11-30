@@ -96,6 +96,24 @@ String unwrapImportLink(String text) {
   return _pathWrapped.firstMatch(t)?[1] ?? t;
 }
 
+const kImportLinkScheme = 'anoya';
+
+String? subscriptionInImportLink(String link) {
+  final uri = Uri.tryParse(link.trim());
+  if (uri == null ||
+      uri.scheme != kImportLinkScheme ||
+      uri.host.toLowerCase() != 'install-config') {
+    return null;
+  }
+  String? url;
+  try {
+    url = uri.queryParameters['url']?.trim();
+  } on FormatException {
+    return null;
+  }
+  return url != null && _isHttp(url) ? url : null;
+}
+
 bool _isHttp(String s) {
   final lower = s.toLowerCase();
   return lower.startsWith('https://') || lower.startsWith('http://');

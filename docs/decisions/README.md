@@ -32,7 +32,7 @@ test.
 | [009](ADR-009-amnezia-subscriptions.md) | client | Key subscriptions as a fourth domain, with the gateway transport borrowed | `vpn://` codec, servers issued on demand, location × protocol, libagw, why no provider is named in the UI |
 | [010](ADR-010-connection-check.md) | client | The app verifies the tunnel carries traffic, and never drops it over the answer | passive byte counters first, mihomo `URLTest` second, handshake warm-up, why not `external-controller` |
 | [012](ADR-012-app-shell-per-platform.md) | client | The window closes to the menu bar or tray; the tunnel outlives the app | macOS menu bar split, Windows and Linux tray, one running copy, window size, Android notification ask, log caps, Linux purge, APK naming |
-| [014](ADR-014-silent-tunnel-recovery.md) | client | A silent tunnel is healed by reloading the engine on its own config | the engine watchdog, why not reload on `wake()`, stop/start or a reconnect |
+| [014](ADR-014-silent-tunnel-recovery.md) | client | A silent tunnel is healed by reloading the engine on its own config | the engine watchdog, a probe that confirms the silence, the pause while asleep or offline, why not reload on `wake()`, stop/start or a reconnect |
 | [015](ADR-015-qr-import-on-phones.md) | client | QR codes are scanned on phones only, with zxing-cpp, into the link field | why not ML Kit, no desktop camera, key-series framing, deep-link unwrapping, no auto-add |
 | [016](ADR-016-extension-logs-in-the-app-group.md) | client | The tunnel's logs live in the App Group, readable with the tunnel down | supersedes ADR-001's logging invariant, profiles naming the group, truncate-not-unlink, rotation on read |
 | [017](ADR-017-linux-secrets-fallback.md) | client | On Linux without a keyring, secrets fall back to a 0600 file | why not systemd-creds or the root service, serialized writes, keyring takes over again |
@@ -48,6 +48,7 @@ test.
 | [027](ADR-027-other-vpns-on-the-desktop.md) | client | On the desktop, DNS protection is the user's choice and off by default; an Amnezia config's routing is server routing | `strict-route` switch in Advanced, why ADR-008's leak argument was not enough, `allowed_ips` and Xray `routing` as provider routing, private-subnet rules before LAN direct, why not corporate exceptions or `route-address` first |
 | [028](ADR-028-corporate-domains.md) | both | Corporate domains are a device setting resolved at the company's DNS, with real addresses, outside the VPN | `nameserver-policy` + `fake-ip-filter` + a direct rule per entry, why not a rule set, `direct-nameserver`, `system` or route exclusion, what another VPN's adapter still blocks |
 | [029](ADR-029-local-dns.md) | both | A local DNS answers the names direct rules send past the VPN, with real addresses | Settings › DNS screen, `nameserver-policy` + `fake-ip-filter` from direct domain rules + `direct-nameserver`, why not `direct-nameserver` alone, fake-ip off or per-configuration |
+| [030](ADR-030-import-link.md) | client | A subscription is offered to the app through `anoya://install-config?url=`, into the link field | panels' "add to app" buttons, the launch action on every platform, scheme registration per platform, why not add at once or `app_links` |
 
 ## Open Questions
 

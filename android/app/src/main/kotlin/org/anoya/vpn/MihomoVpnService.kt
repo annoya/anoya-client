@@ -323,13 +323,21 @@ class MihomoVpnService : VpnService() {
             override fun onLost(network: Network) {
                 val last = networks.remove(network) ?: "unknown"
                 log("network lost: $last")
+                pauseWatchdogWhileOffline()
             }
 
             override fun onUnavailable() = log("network: none available")
         }
         runCatching { cm.registerNetworkCallback(request, callback) }
-            .onSuccess { networkCallback = callback }
+            .onSuccess {
+                networkCallback = callback
+                pauseWatchdogWhileOffline()
+            }
             .onFailure { log("network monitor unavailable: ${it.message}") }
+    }
+
+    private fun pauseWatchdogWhileOffline() {
+        runCatching { Mobile.setWatchdogPaused(networks.isEmpty()) }
     }
 
     private fun stopNetworkLog() {
@@ -341,6 +349,7 @@ class MihomoVpnService : VpnService() {
 
     private fun report(network: Network, text: String) {
         val previous = networks.put(network, text)
+        pauseWatchdogWhileOffline()
         if (previous == text) return
         log(if (previous == null) "network available: $text" else "network changed: $text")
     }

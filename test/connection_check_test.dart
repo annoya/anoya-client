@@ -237,6 +237,23 @@ void main() {
       expect(c.read(connectionCheckProvider).last, isNull);
     });
 
+    test(
+      'switching it off reaches the running tunnel, whose watchdog probes too',
+      () async {
+        final core = _FakeCore(answer: 'ms:120');
+        final profiles = _DrivenProfiles();
+        final c = boot(core, profiles: profiles);
+        final check = c.read(connectionCheckProvider.notifier);
+
+        await check.setEnabled(false);
+        expect(profiles.reapplied, 1);
+        await check.setEnabled(false);
+        expect(profiles.reapplied, 1, reason: 'nothing changed');
+        await check.setTimeout(9);
+        expect(profiles.reapplied, 2);
+      },
+    );
+
     test('the button still probes with the check switched off', () async {
       final core = _FakeCore(answer: 'ms:88');
       final c = boot(core);
@@ -673,6 +690,11 @@ class _DrivenProfiles extends ProfilesController {
     );
     return ProfilesState(profiles: [p], activeId: 'p', selectedLocationId: 'a');
   }
+
+  int reapplied = 0;
+
+  @override
+  Future<void> reapplyTunnelConfig() async => reapplied++;
 
   void set(ProfilesState s) => state = s;
 }

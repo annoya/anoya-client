@@ -82,6 +82,7 @@ class SubscriptionPlanGroup extends StatelessWidget {
           used: info.usedBytes,
           total: info.totalBytes,
           warning: info.expired,
+          resetsAt: info.refillsAt,
         ),
       if (profile.deviceLimitReached)
         DevicesRow(subtitle: l10n.configDevicesFull),
@@ -141,11 +142,13 @@ class TrafficRow extends StatelessWidget {
     required this.used,
     required this.total,
     this.warning = false,
+    this.resetsAt,
   });
 
   final int used;
   final int total;
   final bool warning;
+  final DateTime? resetsAt;
 
   @override
   Widget build(BuildContext context) {
@@ -157,16 +160,20 @@ class TrafficRow extends StatelessWidget {
         subtitle: l10n.configUsedNoLimit(formatBytes(used)),
       );
     }
+    final usage = l10n.configTrafficUsedOf(
+      formatBytes(used),
+      formatBytes(total),
+    );
+    final resets = resetsAt?.toLocal();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DsRow(
           glyph: Glyph.zap,
           title: l10n.configTraffic,
-          subtitle: l10n.configTrafficUsedOf(
-            formatBytes(used),
-            formatBytes(total),
-          ),
+          subtitle: resets != null && resets.isAfter(DateTime.now())
+              ? l10n.configTrafficResets(usage, l10n.configDateShort(resets))
+              : usage,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

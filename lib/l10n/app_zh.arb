@@ -268,6 +268,7 @@
   "configUsedNoLimit": "已用 {used} · 无限制",
   "configTraffic": "流量",
   "configTrafficUsedOf": "{used} / {total}",
+  "configTrafficResets": "{traffic} · {date} 重置",
   "configNoExpiryDate": "未提供到期日期",
   "configActiveUntil": "有效期至 {date}",
   "configTermLeft": "{days, plural, =0{今天到期} other{还剩 {days} 天}}",

@@ -1712,6 +1712,12 @@ abstract class AppLocalizations {
   /// **'{used} of {total}'**
   String configTrafficUsedOf(String used, String total);
 
+  /// No description provided for @configTrafficResets.
+  ///
+  /// In en, this message translates to:
+  /// **'{traffic} · resets {date}'**
+  String configTrafficResets(String traffic, String date);
+
   /// No description provided for @configNoExpiryDate.
   ///
   /// In en, this message translates to:

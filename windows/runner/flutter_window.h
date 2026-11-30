@@ -20,6 +20,8 @@ class FlutterWindow : public Win32Window {
 
   static UINT ShowWindowMessage();
 
+  static constexpr ULONG_PTR kOpenLinkData = 0x414E4F59;
+
  protected:
   // Win32Window:
   bool OnCreate() override;

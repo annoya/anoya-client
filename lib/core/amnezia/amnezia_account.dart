@@ -46,6 +46,7 @@ class AmneziaAccount {
     this.activeDevices = 0,
     this.maxDevices = 0,
     this.description = '',
+    this.telegram = '',
   });
 
   final List<AmneziaCountry> countries;
@@ -55,6 +56,11 @@ class AmneziaAccount {
   final int maxDevices;
 
   final String description;
+
+  final String telegram;
+
+  String get telegramUrl =>
+      telegram.isEmpty ? '' : Uri.https('t.me', '/$telegram').toString();
 
   bool get expired =>
       endsAt != null && endsAt!.isBefore(DateTime.now().toUtc());
@@ -70,7 +76,13 @@ class AmneziaAccount {
     activeDevices: (j['active_device_count'] as num?)?.toInt() ?? 0,
     maxDevices: (j['max_device_count'] as num?)?.toInt() ?? 0,
     description: '${j['subscription_description'] ?? ''}',
+    telegram: _handle((j['support_info'] as Map?)?['telegram']),
   );
+
+  static String _handle(Object? raw) {
+    final v = raw is String ? raw.trim() : '';
+    return v.startsWith('@') ? v.substring(1) : v;
+  }
 
   Map<String, dynamic> toJson() => {
     if (countries.isNotEmpty)
@@ -79,6 +91,7 @@ class AmneziaAccount {
     if (activeDevices > 0) 'active_device_count': activeDevices,
     if (maxDevices > 0) 'max_device_count': maxDevices,
     if (description.isNotEmpty) 'subscription_description': description,
+    if (telegram.isNotEmpty) 'support_info': {'telegram': telegram},
   };
 }
 

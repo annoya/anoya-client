@@ -42,6 +42,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>vpnclient</string>
+				<string>anoya</string>
 			</array>
 		</dict>
 	</array>
