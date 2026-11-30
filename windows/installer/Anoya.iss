@@ -6,9 +6,11 @@
 ; never has that privilege), and hand the engine's directory to the user, who
 ; downloads the geo databases into it while the service reads them.
 ;
-; Build: scripts/build-tunnel-service.sh, then `flutter build windows`, then
+; Build: scripts/build-windows.sh [--sign <certificate subject>]. By hand:
+; scripts/build-tunnel-service.sh, then `flutter build windows`, then
 ; ISCC.exe windows\installer\Anoya.iss. Version comes from pubspec via
-; /DAppVersion=<x.y.z> on the ISCC command line.
+; /DAppVersion=<x.y.z> on the ISCC command line; /DSign with /Sanoya=<command>
+; signs the setup and the uninstaller.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -35,6 +37,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\{#AppName}.exe
 WizardStyle=modern
+#ifdef Sign
+SignTool=anoya
+#endif
 
 [Files]
 Source: "{#Release}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs

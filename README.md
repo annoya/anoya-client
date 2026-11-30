@@ -101,7 +101,7 @@ git submodule update --init --recursive
 | macOS | `./scripts/build.sh macos` |
 | iOS | `./scripts/build.sh ios` |
 | Android | `native/mihomocore/build-aar.sh && native/libagw/build-so.sh && ./scripts/build-android.sh` |
-| Windows | `./scripts/build-tunnel-service.sh && native/libagw/build-dll.sh`, then `flutter build windows` and the installer in `windows/installer/` |
+| Windows | `./scripts/build-windows.sh` in Git Bash; `--sign "<certificate subject>"` signs the binaries and the installer |
 | Linux | `./scripts/build-tunnel-service.sh linux && native/libagw/build-linux.sh`, then `flutter build linux` and `./scripts/build-linux-packages.sh` |
 
 `scripts/build.sh` rebuilds the Go engine only when it changed. On iOS the
