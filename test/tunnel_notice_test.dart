@@ -41,6 +41,7 @@ void main() {
       final notice = args['notice'] as String;
       final texts = Map<String, String>.from(jsonDecode(notice) as Map);
       expect(texts['configuration'], 'SwagaVPN');
+      expect(texts['server'], 'FL [VLESS - tcp]');
       expect(texts['connected'], 'Connected · FL [VLESS - tcp]');
       expect(texts['disconnect'], 'Disconnect');
       expect(texts['silent_body'], contains('FL [VLESS - tcp]'));

@@ -7,6 +7,7 @@ Map<String, String> tunnelNotice({
   final l10n = L10n.current;
   return {
     'configuration': configuration,
+    'server': server,
     'channel_problems': l10n.noticeChannelProblems,
     'connected': l10n.noticeConnected(server),
     'disconnect': l10n.commonDisconnect,

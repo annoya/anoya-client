@@ -49,6 +49,7 @@ test.
 | [028](ADR-028-corporate-domains.md) | both | Corporate domains are a device setting resolved at the company's DNS, with real addresses, outside the VPN | `nameserver-policy` + `fake-ip-filter` + a direct rule per entry, why not a rule set, `direct-nameserver`, `system` or route exclusion, what another VPN's adapter still blocks |
 | [029](ADR-029-local-dns.md) | both | A local DNS answers the names direct rules send past the VPN, with real addresses | Settings › DNS screen, `nameserver-policy` + `fake-ip-filter` from direct domain rules + `direct-nameserver`, why not `direct-nameserver` alone, fake-ip off or per-configuration |
 | [030](ADR-030-import-link.md) | client | A subscription is offered to the app through `anoya://install-config?url=`, into the link field | panels' "add to app" buttons, the launch action on every platform, scheme registration per platform, why not add at once or `app_links` |
+| [031](ADR-031-android-quick-settings-tile.md) | client | A Quick Settings tile connects and disconnects on Android, from the tunnel's process | tile state and subtitle, start from the saved config, when the app opens instead, why not the app's process or a re-render |
 
 ## Open Questions
 

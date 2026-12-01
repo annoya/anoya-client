@@ -1,6 +1,7 @@
 package org.anoya.vpn
 
 import android.os.RemoteCallbackList
+import java.util.concurrent.CopyOnWriteArrayList
 
 object TunnelState {
     const val DISCONNECTED = "disconnected"
@@ -15,6 +16,15 @@ object TunnelState {
         private set
 
     private val callbacks = RemoteCallbackList<ITunnelCallback>()
+    private val listeners = CopyOnWriteArrayList<(String) -> Unit>()
+
+    fun addListener(listener: (String) -> Unit) {
+        listeners.add(listener)
+    }
+
+    fun removeListener(listener: (String) -> Unit) {
+        listeners.remove(listener)
+    }
 
     fun register(cb: ITunnelCallback) {
         callbacks.register(cb)
@@ -34,5 +44,6 @@ object TunnelState {
             runCatching { callbacks.getBroadcastItem(i).onStatus(newStatus) }
         }
         callbacks.finishBroadcast()
+        listeners.forEach { it(newStatus) }
     }
 }

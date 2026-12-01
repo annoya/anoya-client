@@ -39,6 +39,8 @@ class MihomoVpnService : VpnService() {
         const val ACTION_STOP = "org.anoya.vpn.STOP"
         const val ACTION_RESTART = "org.anoya.vpn.RESTART"
         const val ACTION_DISCONNECT = "org.anoya.vpn.DISCONNECT"
+        const val ACTION_TILE_START = "org.anoya.vpn.TILE_START"
+        const val ACTION_TILE_STOP = "org.anoya.vpn.TILE_STOP"
 
         const val kTunnelOutbound = "PROXY"
 
@@ -125,6 +127,11 @@ class MihomoVpnService : VpnService() {
             shutdown()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_TILE_STOP) {
+            log("stop requested from the quick settings tile")
+            shutdown()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_RESTART) {
             if (TunnelState.status != TunnelState.CONNECTED) return START_STICKY
             log("restart requested by the app to apply apps outside the VPN")
@@ -139,6 +146,7 @@ class MihomoVpnService : VpnService() {
             null -> "the system (service restarted)"
             ACTION_START -> "the app"
             SERVICE_INTERFACE -> "always-on VPN"
+            ACTION_TILE_START -> "the quick settings tile"
             else -> "unknown action"
         }
         when (TunnelState.status) {
