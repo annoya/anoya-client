@@ -66,6 +66,7 @@ void main() {
     WidgetTester tester,
     List<Profile> profiles, {
     Size size = const Size(390, 844),
+    Locale? locale,
   }) async {
     tester.view
       ..physicalSize = size
@@ -86,8 +87,9 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildAppTheme(Brightness.light),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          locale: locale,
           home: const HomeScreen(),
         ),
       ),
@@ -99,6 +101,16 @@ void main() {
     of: find.widgetWithText(DsCard, 'backup.single'),
     matching: findGlyph(glyph),
   );
+
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('Home builds in $locale, nav bar included', (tester) async {
+      await pump(tester, [profile('p1', 'backup.single')], locale: locale);
+
+      final l10n = lookupAppLocalizations(locale);
+      expect(find.byTooltip(l10n.homeAddConfiguration), findsOneWidget);
+      expect(find.byTooltip(l10n.commonSettings), findsOneWidget);
+    });
+  }
 
   testWidgets(
     'a single configuration is still shown, with a gear but no chevron',

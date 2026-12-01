@@ -93,7 +93,7 @@ class _VpnAppState extends ConsumerState<VpnApp> {
 
     return MaterialApp(
       title: kAppName,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigator,

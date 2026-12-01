@@ -1,8 +1,16 @@
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart'
+    as material_ui
+    show GlobalMaterialLocalizations;
 
 import 'app_localizations.dart';
 
 export 'app_localizations.dart';
+
+const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  ...AppLocalizations.localizationsDelegates,
+  ...material_ui.GlobalMaterialLocalizations.delegates,
+];
 
 class L10n {
   L10n._();
