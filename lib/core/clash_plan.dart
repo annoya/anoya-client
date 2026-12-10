@@ -111,7 +111,7 @@ class PlanRule {
   Set<String> get geosites => {
     if (type == 'GEOSITE') payload,
     if (kLogicRuleTypes.contains(type))
-      for (final m in _nestedGeosite.allMatches(payload)) m[1]!.trim(),
+      for (final m in nestedGeositePattern.allMatches(payload)) m[1]!.trim(),
   };
 
   bool get needsGeoData => types.contains('GEOIP') || types.contains('GEOSITE');
@@ -135,7 +135,7 @@ class PlanRule {
 
 final _nestedType = RegExp(r'\(\s*([A-Z0-9-]+)\s*,');
 
-final _nestedGeosite = RegExp(r'\(\s*GEOSITE\s*,\s*([^,()]+)');
+final nestedGeositePattern = RegExp(r'\(\s*GEOSITE\s*,\s*([^,()]+)');
 
 final nestedListPattern = RegExp(r'\(\s*RULE-SET\s*,\s*([^,()]+)');
 

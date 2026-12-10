@@ -4,6 +4,7 @@ import 'clash_plan.dart';
 import 'corp_domains.dart';
 import 'dns_plan.dart';
 import 'engine_config_text.dart';
+import 'geosite_lists.dart';
 import 'log.dart';
 import 'norm_config.dart';
 
@@ -20,6 +21,7 @@ String mihomoTunConfigYaml(
   List<CorpDomains> corpDomains = const [],
   String localDns = '',
   Map<String, String> listPaths = const {},
+  Map<String, GeositeFiles> geositeFiles = const {},
   bool collectLogs = true,
   bool autoDetectInterface = true,
   bool processNamesNeedExe = false,
@@ -34,9 +36,10 @@ String mihomoTunConfigYaml(
   final groupLines = <String>[];
   final rendered = <Map<String, dynamic>>[];
   final String entry;
+  final geosite = _Geosite(geositeFiles);
   final parts = clashPlan == null
       ? null
-      : _planParts(clashPlan, planLocations, planChoices, listPaths);
+      : _planParts(clashPlan, planLocations, planChoices, listPaths, geosite);
   if (parts != null) {
     proxyLines.addAll(parts.proxies);
     groupLines.addAll(parts.groups);
@@ -78,27 +81,34 @@ String mihomoTunConfigYaml(
   };
   final direct = localDns.isEmpty
       ? const <String>[]
-      : {..._directNames(routing, listPaths), ...?parts?.directNames}.toList();
+      : {
+          ..._directNames(routing, listPaths, geosite),
+          ...?parts?.directNames,
+        }.toList();
   final dnsPolicy = {
     ...corpServers,
     for (final d in direct)
       if (!corpServers.containsKey(d)) d: localDns,
   };
-  final ruleLines = _routingRuleLines(routing, listPaths, processNamesNeedExe);
-  final listLines = [
+  final ruleLines = _routingRuleLines(
+    routing,
+    listPaths,
+    processNamesNeedExe,
+    geosite,
+  );
+  final providers = [
     ..._ruleProviderLines(routing, listPaths),
-    if (parts != null && parts.providers.isNotEmpty) ...[
-      if (_ruleProviderLines(routing, listPaths).isEmpty) 'rule-providers:',
-      ...parts.providers,
-    ],
+    ...?parts?.providers,
+    ...geosite.providerLines(),
   ];
+  final listLines = [if (providers.isNotEmpty) 'rule-providers:', ...providers];
   final hasProcessRules =
       (routing?.rules.any((r) => r.type == 'process-name' && r.isValid) ??
           false) ||
       (clashPlan?.rules.any((r) => r.needsProcess) ?? false);
-  final hasGeoRules =
-      (routing?.rules.any((r) => r.needsGeoData && r.isValid) ?? false) ||
-      (clashPlan?.rules.any((r) => r.needsGeoData) ?? false);
+  final hasGeoIpRules =
+      (routing?.rules.any((r) => r.type == 'geoip' && r.isValid) ?? false) ||
+      (clashPlan?.rules.any((r) => r.types.contains('GEOIP')) ?? false);
   final lines = <String>[
     if (parts == null && isProbeUrl(probeUrl))
       'anoya-probe: {url: ${jsonEncode(probeUrl)}, '
@@ -115,7 +125,7 @@ String mihomoTunConfigYaml(
     "  geosite: ''",
     "  mmdb: ''",
     "  asn: ''",
-    if (hasGeoRules) ...['geodata-mode: false', 'geo-auto-update: false'],
+    if (hasGeoIpRules) ...['geodata-mode: false', 'geo-auto-update: false'],
     'dns:',
     '  enable: true',
     '  enhanced-mode: fake-ip',
@@ -254,6 +264,7 @@ _PlanParts _planParts(
   List<Location> locations,
   Map<String, String> choices,
   Map<String, String> listPaths,
+  _Geosite geosite,
 ) {
   final locIndex = {for (final (i, l) in locations.indexed) l.id: i};
   final groupIndex = {for (final (i, g) in plan.groups.indexed) g.name: i};
@@ -349,16 +360,19 @@ _PlanParts _planParts(
   var catchAll = false;
   for (final r in plan.rules) {
     final target = nameOf(r.target);
-    if (target == null || !r.lists.every(listNames.containsKey)) continue;
-    final payload = r.type == 'RULE-SET'
-        ? listNames[r.payload]!
-        : r.payload.replaceAllMapped(
-            nestedListPattern,
-            (m) => m[0]!.replaceFirst(m[1]!, listNames[m[1]!.trim()]!),
-          );
+    if (target == null ||
+        !r.lists.every(listNames.containsKey) ||
+        !r.geosites.every(geosite.has)) {
+      continue;
+    }
+    final head = switch (r.type) {
+      'RULE-SET' => 'RULE-SET,${listNames[r.payload]!}',
+      'GEOSITE' => geosite.condition(r.payload)!,
+      _ => '${r.type},${_nestedPayload(r.payload, listNames, geosite)}',
+    };
     final line = r.isCatchAll
         ? 'MATCH,$target'
-        : [r.type, payload, target, ...r.options].join(',');
+        : [head, target, ...r.options].join(',');
     rules.add('  - ${yamlScalar(line)}');
     if (nameOf(resolvePlanRef(r.target, plan, choices)) == 'DIRECT') {
       directNames.addAll(switch (r.type) {
@@ -368,9 +382,7 @@ _PlanParts _planParts(
         'DOMAIN' when RoutingRule.isValidValue('domain-exact', r.payload) => [
           r.payload,
         ],
-        'GEOSITE' when RoutingRule.isValidValue('geosite', r.payload) => [
-          'geosite:${r.payload}',
-        ],
+        'GEOSITE' => geosite.dnsNames(r.payload),
         'RULE-SET' when behaviors[r.payload] != 'ipcidr' => [
           'rule-set:${listNames[r.payload]}',
         ],
@@ -410,6 +422,20 @@ _PlanParts _planParts(
         rendered.isNotEmpty && rendered.values.every((p) => p['udp'] == true),
   );
 }
+
+String _nestedPayload(
+  String payload,
+  Map<String, String> listNames,
+  _Geosite geosite,
+) => payload
+    .replaceAllMapped(
+      nestedListPattern,
+      (m) => m[0]!.replaceFirst(m[1]!, listNames[m[1]!.trim()]!),
+    )
+    .replaceAllMapped(
+      nestedGeositePattern,
+      (m) => '(${geosite.condition(m[1]!)!}',
+    );
 
 List<String> _emitGroup(ProxyGroup group, String name, List<String> members) {
   final out = <String>['  - name: $name', '    type: ${group.type}'];
@@ -609,7 +635,7 @@ List<String> _ruleProviderLines(Routing? routing, Map<String, String> paths) {
       .where((r) => r.needsRuleList && r.isValid && paths.containsKey(r.value))
       .map((r) => r.value)
       .toSet();
-  final out = <String>['rule-providers:'];
+  final out = <String>[];
   for (final name in used) {
     final list = routing.listNamed(name);
     if (list == null || !list.isValid) continue;
@@ -632,10 +658,14 @@ List<String> _ruleProviderLines(Routing? routing, Map<String, String> paths) {
         '      - ${yamlScalar(r.type == 'domain-suffix' ? '+.$v' : v)}',
     ]);
   }
-  return out.length == 1 ? const [] : out;
+  return out;
 }
 
-List<String> _directNames(Routing? routing, Map<String, String> paths) => [
+List<String> _directNames(
+  Routing? routing,
+  Map<String, String> paths,
+  _Geosite geosite,
+) => [
   if (routing != null)
     for (final (i, r) in routing.rules.indexed)
       if (r.action == 'direct' && r.isValid)
@@ -646,7 +676,7 @@ List<String> _directNames(Routing? routing, Map<String, String> paths) => [
                 : const <String>[],
           'domain-suffix' => [for (final v in r.values) '+.$v'],
           'domain-exact' => r.values,
-          'geosite' => [for (final v in r.values) 'geosite:$v'],
+          'geosite' => [for (final v in r.values) ...geosite.dnsNames(v)],
           'rule-list' => [
             for (final v in r.values)
               if (paths.containsKey(v) &&
@@ -659,10 +689,11 @@ List<String> _directNames(Routing? routing, Map<String, String> paths) => [
 ];
 
 List<String> _routingRuleLines(
-  Routing? routing, [
-  Map<String, String> paths = const {},
-  bool processNamesNeedExe = false,
-]) {
+  Routing? routing,
+  Map<String, String> paths,
+  bool processNamesNeedExe,
+  _Geosite geosite,
+) {
   if (routing == null) return const [];
   final out = <String>[];
   for (final (i, r) in routing.rules.indexed) {
@@ -688,6 +719,15 @@ List<String> _routingRuleLines(
       continue;
     }
     for (final v in r.values) {
+      if (r.type == 'geosite') {
+        final condition = geosite.condition(v);
+        if (condition == null) {
+          Log.e('routing: skipping geosite rule', 'no compiled list for $v');
+        } else {
+          out.add('  - ${yamlScalar('$condition,$action')}');
+        }
+        continue;
+      }
       final value = r.type == 'geoip' ? v.toUpperCase() : v;
       out.add('  - $type,$value,$action$suffix');
       if (r.type == 'process-name' &&
@@ -698,4 +738,64 @@ List<String> _routingRuleLines(
     }
   }
   return out;
+}
+
+class _Geosite {
+  _Geosite(this._files)
+    : _index = {
+        for (final (i, name) in (_files.keys.toList()..sort()).indexed) name: i,
+      };
+
+  final Map<String, GeositeFiles> _files;
+  final Map<String, int> _index;
+  final _used = <String>{};
+
+  bool has(String value) => _files.containsKey(GeositeLists.baseName(value));
+
+  bool _negated(String value) => value.trim().startsWith('!');
+
+  List<String> _providers(String base) {
+    final f = _files[base]!;
+    final i = _index[base]!;
+    _used.add(base);
+    return [if (f.domains != null) 'gs$i', if (f.classical != null) 'gs${i}k'];
+  }
+
+  String? condition(String value) {
+    if (!has(value)) return null;
+    final refs = [
+      for (final p in _providers(GeositeLists.baseName(value))) 'RULE-SET,$p',
+    ];
+    final any = refs.length == 1 ? refs.single : 'OR,((${refs.join('),(')}))';
+    return _negated(value) ? 'NOT,(($any))' : any;
+  }
+
+  List<String> dnsNames(String value) => !has(value) || _negated(value)
+      ? const []
+      : [
+          for (final p in _providers(GeositeLists.baseName(value)))
+            'rule-set:$p',
+        ];
+
+  List<String> providerLines() {
+    final out = <String>[];
+    for (final base
+        in _used.toList()..sort((a, b) => _index[a]!.compareTo(_index[b]!))) {
+      final f = _files[base]!;
+      final i = _index[base]!;
+      for (final (name, path, behavior) in [
+        if (f.domains != null) ('gs$i', f.domains!, 'domain'),
+        if (f.classical != null) ('gs${i}k', f.classical!, 'classical'),
+      ]) {
+        out.addAll([
+          '  $name:',
+          '    type: file',
+          '    path: ${yamlScalar(path)}',
+          '    behavior: $behavior',
+          '    format: text',
+        ]);
+      }
+    }
+    return out;
+  }
 }

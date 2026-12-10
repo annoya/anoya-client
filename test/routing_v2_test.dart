@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:anoya/core/geosite_lists.dart';
 import 'package:anoya/core/mihomo_tun_config.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/subscription.dart';
@@ -43,7 +44,7 @@ void main() {
     expect(yaml, contains('geo-auto-update: false'));
   });
 
-  test('geosite rule renders GEOSITE; no geodata keys without geo rules', () {
+  test('a geosite rule matches through its compiled list, never GEOSITE', () {
     final withGeo = mihomoTunConfigYaml(
       _loc(),
       routing: const Routing(
@@ -52,8 +53,17 @@ void main() {
           RoutingRule(type: 'geosite', values: ['netflix'], action: 'direct'),
         ],
       ),
+      geositeFiles: const {
+        'netflix': GeositeFiles(domains: '/home/geosite/gs-netflix.txt'),
+      },
     );
-    expect(withGeo, contains('  - GEOSITE,netflix,DIRECT'));
+    expect(withGeo, contains('  - "RULE-SET,gs0,DIRECT"'));
+    expect(withGeo, isNot(contains('GEOSITE')));
+    expect(
+      withGeo,
+      isNot(contains('geodata-mode')),
+      reason: 'a GEOSITE rule makes mihomo build all of geosite:cn first',
+    );
 
     final without = mihomoTunConfigYaml(
       _loc(),

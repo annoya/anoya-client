@@ -41,7 +41,7 @@ class GeositeIndex {
 
   static List<GeositeCategory> scan(Uint8List bytes) {
     final out = <GeositeCategory>[];
-    final r = _Reader(bytes);
+    final r = GeoProtoReader(bytes);
     try {
       while (!r.done) {
         final tag = r.varint();
@@ -58,7 +58,7 @@ class GeositeIndex {
     return out;
   }
 
-  static GeositeCategory _entry(_Reader r) {
+  static GeositeCategory _entry(GeoProtoReader r) {
     var name = '';
     var domains = 0;
     while (!r.done) {
@@ -115,8 +115,8 @@ class GeositeIndex {
   }
 }
 
-class _Reader {
-  _Reader(this._b);
+class GeoProtoReader {
+  GeoProtoReader(this._b);
 
   final Uint8List _b;
   int _pos = 0;
@@ -145,7 +145,7 @@ class _Reader {
     return v;
   }
 
-  _Reader slice(int n) => _Reader(bytes(n));
+  GeoProtoReader slice(int n) => GeoProtoReader(bytes(n));
 
   void skip(int tag) {
     switch (tag & 7) {

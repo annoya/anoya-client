@@ -63,6 +63,20 @@ the previous config keeps running. Until the databases are present, geo rules
 are dropped from the rendered config, with a log line and a visibly inactive row
 in the UI.
 
+**Geosite categories reach the engine as rule-set files, never as `GEOSITE`.**
+The first `GEOSITE` rule makes mihomo verify `GeoSite.dat` by building the whole
+`geosite:cn` matcher, whatever categories the config uses: on v1.19.33 that is
+about 14 MB of heap kept and 60 MB allocated during the parse, which puts the iOS
+extension past its jetsam cap (ADR-021) on every connect. Before each render the
+app reads the categories the rules name out of `GeoSite.dat`, `@attributes`
+applied, and writes them to `geosite/` in the container: suffixes and full names
+as a `domain` list, keywords and regexes as a `classical` one, each only if
+non-empty. The renderer replaces `GEOSITE,x` (top level and inside `AND`/`OR`/`NOT`)
+with `RULE-SET` on those files, `OR` of both when a category has both, `NOT` for a
+negated one; DNS policy names them as `rule-set:`. The lists are rebuilt when the
+database changes; a category the database lacks, or one left empty by its
+attributes, drops the rule.
+
 **Rule-list providers reach the engine only as `type: file`, never `type:
 http`.** mihomo fetches `http` providers inside config apply (20 s per file) and
 only logs a failure, leaving a rule that matches nothing (ADR-005). The app
@@ -151,6 +165,22 @@ CIDR ordering.
 Rejected: it would fire during tunnel start, on a connection that is not up yet,
 for tens of megabytes.
 
+### Keep `GEOSITE` and patch mihomo's database check
+
+Rejected: a fork to carry on every engine update, and every category would still
+be built inside the extension's budget.
+
+### A trimmed `GeoSite.dat` with a stub `cn`
+
+Rejected: it works around the check rather than avoiding it, the engine reads the
+database from the same fixed path the app's category index uses, and a rule that
+does name `cn` brings the crash back.
+
+### MetaCubeX's per-category `.mrs` files
+
+Rejected: a second download source per category that can disagree with the
+database the editor lists categories from.
+
 ### Hide `process-name` entirely on mobile
 
 Rejected: the user then hunts for a feature they saw on their Mac. Showing it
@@ -179,6 +209,7 @@ disabled with the reason costs one line and answers the question.
   force, geo gating, platform gating, LAN rules.
 - `lib/core/routing_prefs.dart` — device-level prefs and LAN rules.
 - `lib/core/geo_store.dart`, `geosite_index.dart` — databases.
+- `lib/core/geosite_lists.dart` — geosite categories compiled to rule-set files.
 - `lib/core/platform_support.dart` — `supportsProcessRules`.
 - `lib/features/rule_set_editor_screen.dart` — the Simple and Advanced views.
 - `lib/core/service_avatar.dart` — bundled service glyphs.
@@ -198,5 +229,6 @@ disabled with the reason costs one line and answers the question.
 - Tests: `test/routing_simple_test.dart`, `test/status_strip_test.dart`
   (group `routing switch`), `test/routing_v2_test.dart`,
   `test/rule_list_store_test.dart`, `test/provider_routing_test.dart`,
+  `test/geosite_lists_test.dart`,
   `test/mihomo_tun_config_test.dart` (*the engine is forbidden from fetching
   geo databases itself*).

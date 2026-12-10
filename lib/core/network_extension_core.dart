@@ -5,9 +5,11 @@ import 'dart:io' show Platform;
 import 'package:flutter/services.dart';
 
 import 'app_version.dart';
+import 'clash_plan.dart';
 import 'connection_check.dart';
 import 'control_transport.dart';
 import 'dns_plan.dart';
+import 'geosite_lists.dart';
 import 'log.dart';
 import 'mihomo_tun_config.dart';
 import 'norm_config.dart';
@@ -185,6 +187,11 @@ class NetworkExtensionCore implements VpnCore {
         ...?config.routing?.lists,
         ...?config.plan?.lists,
       ]);
+      final geositeFiles = await GeositeLists.prepare([
+        for (final r in config.routing?.rules ?? const <RoutingRule>[])
+          if (r.type == 'geosite' && r.isValid) ...r.values,
+        for (final r in config.plan?.rules ?? const <PlanRule>[]) ...r.geosites,
+      ]);
       final check = await ConnectionCheckStore.load();
       return {
         'config': mihomoTunConfigYaml(
@@ -202,6 +209,7 @@ class NetworkExtensionCore implements VpnCore {
           corpDomains: config.corpDomains,
           localDns: config.localDns,
           listPaths: listPaths,
+          geositeFiles: geositeFiles,
           collectLogs: Log.enabled,
           autoDetectInterface: Platform.isWindows || Platform.isLinux,
           processNamesNeedExe: Platform.isWindows,
