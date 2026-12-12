@@ -1,5 +1,6 @@
 import Network
 import NetworkExtension
+import OSLog
 import MihomoCore
 import UserNotifications
 
@@ -121,6 +122,8 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         let uptime = startedAt.map { " after \(Self.duration(Date().timeIntervalSince($0)))" } ?? ""
         log("stopTunnel: \(Self.stopReasonName(reason)) (\(reason.rawValue))\(uptime) · \(Self.memoryFootprint()) · last network: \(lastPath ?? "unknown")")
+        log("stop context: \(stopContext())")
+        if reason != .userInitiated { logSystemEntries() }
         memoryTimer?.cancel()
         memoryTimer = nil
         pressureSource?.cancel()
@@ -138,12 +141,14 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func sleep(completionHandler: @escaping () -> Void) {
         log("sleep · \(Self.memoryFootprint())")
+        mark("sleep")
         pauseWatchdog(asleep: true)
         completionHandler()
     }
 
     override func wake() {
         log("wake · \(Self.memoryFootprint()) · network: \(lastPath ?? "unknown")")
+        mark("wake")
         pauseWatchdog(asleep: false)
     }
 
@@ -157,6 +162,97 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             return self.asleep || self.offline
         }
         MihomoSetWatchdogPaused(paused ? 1 : 0)
+    }
+
+    private var _events: [String: (at: Date, detail: String?)] = [:]
+
+    private func mark(_ event: String, detail: String? = nil) {
+        stateLock.withLock { _events[event] = (Date(), detail) }
+    }
+
+    private func stopContext() -> String {
+        let (events, asleepNow) = stateLock.withLock { (_events, asleep) }
+        let now = Date()
+        var parts = [asleepNow ? "asleep" : "awake"]
+        for name in ["wake", "sleep", "network change", "app message"] {
+            guard let event = events[name] else { continue }
+            let what = event.detail.map { "\(name) \($0)" } ?? name
+            parts.append("\(what) \(Self.duration(now.timeIntervalSince(event.at))) ago")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private static let systemLogWindow: TimeInterval = 120
+    private static let systemLogMaxEntries = 40
+    private static let systemLogWait: DispatchTimeInterval = .seconds(2)
+    private static let systemLogLineMax = 300
+
+    private static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm:ss.SSS"
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.locale = Locale(identifier: "en_US_POSIX")
+        return f
+    }()
+
+    private func logSystemEntries() {
+        guard logEnabled else { return }
+        final class Box: @unchecked Sendable {
+            let lock = NSLock()
+            var lines: [String] = []
+            var failure: String?
+        }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            defer { done.signal() }
+            var lines: [String] = []
+            var failure: String?
+            do {
+                let store = try OSLogStore(scope: .currentProcessIdentifier)
+                let since = store.position(date: Date().addingTimeInterval(-Self.systemLogWindow))
+                let entries = try store.getEntries(
+                    at: since,
+                    matching: NSPredicate(format: "subsystem BEGINSWITH %@", "com.apple.networkextension"))
+                for case let entry as OSLogEntryLog in entries {
+                    let text = entry.composedMessage
+                        .replacingOccurrences(of: "\n", with: " ")
+                        .prefix(Self.systemLogLineMax)
+                    lines.append("\(Self.clock.string(from: entry.date)) \(Self.levelName(entry.level)) [\(entry.category)] \(text)")
+                    if lines.count > Self.systemLogMaxEntries { lines.removeFirst() }
+                }
+            } catch {
+                failure = error.localizedDescription
+            }
+            box.lock.withLock {
+                box.lines = lines
+                box.failure = failure
+            }
+        }
+        guard done.wait(timeout: .now() + Self.systemLogWait) == .success else {
+            log("system log: not read within 2 s")
+            return
+        }
+        let (lines, failure) = box.lock.withLock { (box.lines, box.failure) }
+        if let failure {
+            log("system log: could not read: \(failure)")
+        } else if lines.isEmpty {
+            log("system log: no NetworkExtension entries in the last \(Int(Self.systemLogWindow)) s")
+        } else {
+            log("system log: last \(lines.count) NetworkExtension entries of this process")
+            for line in lines { log("  \(line)") }
+        }
+    }
+
+    private static func levelName(_ level: OSLogEntryLog.Level) -> String {
+        switch level {
+        case .debug: return "debug"
+        case .info: return "info"
+        case .notice: return "notice"
+        case .error: return "error"
+        case .fault: return "fault"
+        default: return "?"
+        }
     }
 
     private var startedAt: Date? {
@@ -182,6 +278,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             let text = Self.describe(path)
             guard text != self.lastPath else { return }
             self.lastPath = text
+            self.mark("network change")
             self.log("network: \(text)")
         }
         monitor.start(queue: DispatchQueue(label: "org.annoya.tunnel.path"))
@@ -379,6 +476,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
         let request = String(data: messageData, encoding: .utf8) ?? ""
+        mark("app message", detail: String(request.prefix { $0 != ":" }.prefix(16)))
         if request.hasPrefix("reload:") {
             let config = String(request.dropFirst("reload:".count))
             let fd = tunFd
