@@ -143,6 +143,7 @@ func SetWatchdogPaused(paused bool) {
 		log.Infoln("[watchdog] paused: the device is asleep or has no network")
 	} else {
 		log.Infoln("[watchdog] resumed")
+		go reportEgressLater(false)
 	}
 }
 
@@ -236,6 +237,7 @@ func runWatchdog(stop <-chan struct{}) {
 				continue
 			}
 			silence := now.Sub(detector.lastAnswer).Round(time.Second)
+			reportEgress(true)
 			confirmed, detail := stallConfirmed(runningProbe(), URLTest)
 			select {
 			case <-stop:

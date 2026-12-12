@@ -120,6 +120,7 @@ func start(fd int, ownDevice bool, configYAML string) error {
 	}
 	running = &appliedConfig{fd: fd, ownDevice: ownDevice, yaml: configYAML, probe: probeIn(configYAML)}
 	startWatchdog()
+	go reportEgressLater(true)
 	return nil
 }
 
@@ -163,6 +164,7 @@ func reload(fd int, ownDevice bool, configYAML string, through string) error {
 	log.Infoln("[hot switch] redialing %d live connection(s) through the new server",
 		closeTrackedConnections(through))
 	go logProxyEgress(cfg)
+	go reportEgressLater(true)
 	return nil
 }
 
