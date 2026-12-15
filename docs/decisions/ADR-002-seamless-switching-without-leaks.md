@@ -132,6 +132,9 @@ A top-level YAML comment records a digest of the local rule lists. This makes
 changed bytes at an unchanged path a policy change for `routingOf`, closing
 DIRECT connections as well. A routine list sync skips an unchanged digest.
 
+Apple reload succeeds only with an explicit `ok` reply. Missing, empty or
+undecodable replies cannot authorize persistence of a proposed configuration.
+
 ## Invariants
 
 - No code on the switch path calls `stop`, `start`, or

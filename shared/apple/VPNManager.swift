@@ -270,7 +270,13 @@ final class VPNManager {
             do {
                 try session.sendProviderMessage(Data(message.utf8)) { data in
                     if once.claim() {
-                        cont.resume(returning: data.flatMap { String(data: $0, encoding: .utf8) } ?? "")
+                        guard let data, let reply = String(data: data, encoding: .utf8) else {
+                            cont.resume(throwing: NSError(domain: "vpn", code: 5, userInfo: [
+                                NSLocalizedDescriptionKey: "missing or invalid tunnel response",
+                            ]))
+                            return
+                        }
+                        cont.resume(returning: reply)
                     }
                 }
             } catch {
@@ -332,9 +338,9 @@ final class VPNManager {
               let session = m.connection as? NETunnelProviderSession,
               session.status == .connected else { throw tunnelNotRunning }
         let failure = try await ask(session, "reload:\(config)")
-        guard failure.isEmpty else {
+        guard failure == "ok" else {
             throw NSError(domain: "vpn", code: 3,
-                          userInfo: [NSLocalizedDescriptionKey: failure])
+                          userInfo: [NSLocalizedDescriptionKey: failure.isEmpty ? "missing reload acknowledgement" : failure])
         }
         NSLog("VPN-NATIVE: hot-reloaded tunnel config (\(config.count) bytes)")
         if let notice { _ = try? await ask(session, "notice:\(notice)") }

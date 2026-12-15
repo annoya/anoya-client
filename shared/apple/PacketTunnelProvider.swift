@@ -492,7 +492,7 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
             } else {
                 log("hot reload applied (\(config.count) bytes)")
             }
-            completionHandler?(Data((failure ?? "").utf8))
+            completionHandler?(Data((failure ?? "ok").utf8))
             return
         }
         if request.hasPrefix("group:") {
