@@ -470,7 +470,11 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (p == null) throw StateError('unknown profile $id');
     final updated = await configSourceFor(p).refresh();
     if (identical(updated, p)) return p;
-    final current = _byId(id) ?? p;
+    final current = _byId(id);
+    if (current == null) return updated;
+    if (current.type == ProfileType.amnezia && !identical(current, p)) {
+      return current;
+    }
     final merged = mergeRefreshed(current, updated);
     await _replace(merged);
     await RuleListStore.prune(_liveRuleLists());
@@ -834,6 +838,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     final core = ref.read(vpnCoreProvider);
     if (core.status != VpnStatus.connected) return;
 
+    if (state.activeId != before.id || after.id != before.id) return;
     if (after.account != null && !after.account!.canConnect) {
       Log.i('poll: account ${after.account!.status} — disconnecting');
       await disconnect();
@@ -872,10 +877,16 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       Log.i('poll: active config changed, reapply deferred (rate limit)');
       return;
     }
+    final config = await buildNormConfig(after);
+    if (!ref.mounted ||
+        state.activeId != before.id ||
+        state.selectionId != locId ||
+        core.status != VpnStatus.connected)
+      return;
     _reapplyPending = false;
     Log.i('poll: active config changed — hot-reloading to apply');
     _lastReapply = DateTime.now();
-    await core.reload(await buildNormConfig(after), locId);
+    await core.reload(config, locId);
   }
 
   Object? _proxyOf(Profile p, String locId) {

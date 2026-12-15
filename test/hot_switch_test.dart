@@ -179,6 +179,24 @@ void main() {
       },
     );
 
+    test('a stale poll cannot revoke or reload another profile', () async {
+      final (core, ctrl) = harness(VpnStatus.connected);
+      final old = profile('p2', 'work');
+      for (final status in ['deactivated', 'active']) {
+        await ctrl.maybeReapply(
+          old,
+          Profile(
+            id: old.id,
+            name: old.name,
+            type: old.type,
+            locations: ctrl.state.active!.locations,
+            account: Account(displayName: 'A', status: status),
+          ),
+        );
+      }
+      expect(core.calls, isEmpty);
+    });
+
     test('a poll reapply on a live tunnel is reload-only too', () async {
       final (core, ctrl) = harness(VpnStatus.connected);
 
