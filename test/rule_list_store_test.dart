@@ -114,6 +114,19 @@ void main() {
     );
   });
 
+  test(
+    'the rule revision follows bytes even at a stable path and size',
+    () async {
+      final file = await place(reject, 'a');
+      final paths = await RuleListStore.availablePaths(const [reject]);
+      final before = await RuleListStore.revision(paths);
+      await file.writeAsString('a');
+      expect(await RuleListStore.revision(paths), before);
+      await file.writeAsString('b');
+      expect(await RuleListStore.revision(paths), isNot(before));
+    },
+  );
+
   test('a file already held is not fetched again', () async {
     await place(reject, 'payload: []\n');
     final before = await File((await RuleListStore.pathFor(reject))!).stat();

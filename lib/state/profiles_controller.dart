@@ -330,7 +330,13 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
     if (local == null || id != state.active?.id) return;
     if (next.providerRuleListsEnabled && !local.providerRuleListsEnabled) {
-      await syncRuleLists(id);
+      await RuleListStore.sync(_listsOf(next));
+      ref.invalidate(providerRuleListsProvider(id));
+      await _applySelection(
+        undo: state.copyWith(
+          profiles: [for (final p in state.profiles) p.id == id ? local : p],
+        ),
+      );
     } else if (next.ruleSetId != local.ruleSetId ||
         next.routingEnabled != local.routingEnabled ||
         next.providerRoutingEnabled != local.providerRoutingEnabled ||
@@ -586,20 +592,44 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await ready;
     final p = _byId(profileId);
     if (p == null) return;
-    if (enabled) await syncRuleLists(profileId);
+    if (enabled) {
+      await RuleListStore.sync(_listsOf(p));
+      ref.invalidate(providerRuleListsProvider(profileId));
+    }
     await _updateRouting(
       profileId,
       (p) => p.copyWith(providerRuleListsEnabled: enabled),
     );
   }
 
+  final _pendingLists = <String>{};
+
   Future<List<RuleListStatus>> syncRuleLists(String profileId) async {
     await ready;
     final lists = _listsOf(_byId(profileId));
     if (lists.isEmpty) return const [];
+    Future<String> revision() async =>
+        RuleListStore.revision(await RuleListStore.availablePaths(lists));
+    final before = await revision();
     final status = await RuleListStore.sync(lists);
     ref.invalidate(providerRuleListsProvider(profileId));
-    if (profileId == state.activeId) await _applySelection();
+    final changed = before != await revision();
+    final p = state.active;
+    if (p != null &&
+        p.id == profileId &&
+        state.activeId == profileId &&
+        p.providerRuleListsEnabled &&
+        (p.usesSubscriptionRules ||
+            (p.providerRoutingEnabled && p.providerRouting != null)) &&
+        (_pendingLists.contains(profileId) || changed)) {
+      _pendingLists.add(profileId);
+      await _applySelection();
+      if (state.activeId == profileId &&
+          state.error == null &&
+          state.notice == null) {
+        _pendingLists.remove(profileId);
+      }
+    }
     return status;
   }
 

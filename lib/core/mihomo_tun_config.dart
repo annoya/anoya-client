@@ -21,6 +21,7 @@ String mihomoTunConfigYaml(
   String defaultDns = kFallbackNameserver,
   List<CorpDomains> corpDomains = const [],
   String localDns = '',
+  String? listRevision,
   Map<String, String> listPaths = const {},
   Map<String, GeositeFiles> geositeFiles = const {},
   bool collectLogs = true,
@@ -197,6 +198,8 @@ String mihomoTunConfigYaml(
     '    type: select',
     '    proxies: [$entry]',
     ...listLines,
+    if (listRevision != null)
+      '# rule-list-content: ${jsonEncode(listRevision)}',
     'rules:',
     // Refusing the decoy makes Android's Private DNS probe fall back to plain DNS.
     if (dnsDecoy != null) '  - IP-CIDR,$dnsDecoy/32,REJECT,no-resolve',

@@ -208,6 +208,9 @@ class NetworkExtensionCore implements VpnCore {
               : config.defaultDns,
           corpDomains: config.corpDomains,
           localDns: config.localDns,
+          listRevision: listPaths.isEmpty
+              ? null
+              : await RuleListStore.revision(listPaths),
           listPaths: listPaths,
           geositeFiles: geositeFiles,
           collectLogs: Log.enabled,

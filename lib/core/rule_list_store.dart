@@ -128,6 +128,15 @@ class RuleListStore {
     }
   }
 
+  static Future<String> revision(Map<String, String> paths) async {
+    final hashes = <String, String>{};
+    for (final entry in paths.entries) {
+      final stream = File(entry.value).openRead();
+      hashes[entry.key] = (await sha256.bind(stream).single).toString();
+    }
+    return sha256.convert(utf8.encode(jsonEncode(hashes))).toString();
+  }
+
   static Future<Map<String, String>> availablePaths(
     List<RuleList> lists,
   ) async {

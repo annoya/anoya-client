@@ -128,6 +128,10 @@ A connected refresh proposes a new bundle to the engine before replacing
 the accepted profile. Rejection keeps the previous comparison baseline so
 an identical response retries. A rate-limited refresh runs again after the gap.
 
+A top-level YAML comment records a digest of the local rule lists. This makes
+changed bytes at an unchanged path a policy change for `routingOf`, closing
+DIRECT connections as well. A routine list sync skips an unchanged digest.
+
 ## Invariants
 
 - No code on the switch path calls `stop`, `start`, or
