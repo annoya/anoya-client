@@ -124,6 +124,11 @@ compares the whole file name, which on Windows ends in `.exe`; a set is shared
 across platforms, so the stored name stays as typed and the Windows render adds
 the `.exe` twin of any name without one.
 
+When an outbound may lack UDP, each proxy rule is followed by the same
+condition targeting REJECT. Mihomo skips the first rule only when the
+chosen outbound cannot carry the datagram. This also protects split rules
+before a DIRECT default and groups whose selected member changes at runtime.
+
 ## Invariants
 
 - Precedence is fixed: server-managed policy, else the subscription's own

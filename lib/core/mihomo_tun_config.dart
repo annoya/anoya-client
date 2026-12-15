@@ -95,6 +95,7 @@ String mihomoTunConfigYaml(
     listPaths,
     processNamesNeedExe,
     geosite,
+    guardUdp: !shape.carriesUdp,
   );
   final providers = [
     ..._ruleProviderLines(routing, listPaths),
@@ -194,8 +195,10 @@ String mihomoTunConfigYaml(
       ...parts.rules
     else if (routing?.mode == 'split')
       '  - MATCH,DIRECT'
-    else
+    else ...[
       '  - MATCH,PROXY',
+      if (!shape.carriesUdp) '  - MATCH,REJECT',
+    ],
   ];
   return '${lines.join('\n')}\n';
 }
@@ -357,6 +360,8 @@ _PlanParts _planParts(
   };
   final rules = <String>[];
   final directNames = <String>[];
+  final carriesUdp =
+      rendered.isNotEmpty && rendered.values.every((p) => p['udp'] == true);
   var catchAll = false;
   for (final r in plan.rules) {
     final target = nameOf(r.target);
@@ -374,6 +379,13 @@ _PlanParts _planParts(
         ? 'MATCH,$target'
         : [head, target, ...r.options].join(',');
     rules.add('  - ${yamlScalar(line)}');
+    // mihomo skips matching rules whose selected outbound cannot carry UDP.
+    if (!carriesUdp && target != 'DIRECT' && target != 'REJECT') {
+      final reject = r.isCatchAll
+          ? 'MATCH,REJECT'
+          : [head, 'REJECT', ...r.options].join(',');
+      rules.add('  - ${yamlScalar(reject)}');
+    }
     if (nameOf(resolvePlanRef(r.target, plan, choices)) == 'DIRECT') {
       directNames.addAll(switch (r.type) {
         'DOMAIN-SUFFIX'
@@ -418,8 +430,7 @@ _PlanParts _planParts(
       for (final i in rendered.keys) planProxyName(i),
       for (var i = 0; i < plan.groups.length; i++) planGroupName(i),
     },
-    carriesUdp:
-        rendered.isNotEmpty && rendered.values.every((p) => p['udp'] == true),
+    carriesUdp: carriesUdp,
   );
 }
 
@@ -692,8 +703,9 @@ List<String> _routingRuleLines(
   Routing? routing,
   Map<String, String> paths,
   bool processNamesNeedExe,
-  _Geosite geosite,
-) {
+  _Geosite geosite, {
+  required bool guardUdp,
+}) {
   if (routing == null) return const [];
   final out = <String>[];
   for (final (i, r) in routing.rules.indexed) {
@@ -714,8 +726,18 @@ List<String> _routingRuleLines(
         r.noResolve && const {'ip-cidr', 'geoip', 'rule-list'}.contains(r.type)
         ? ',no-resolve'
         : '';
+    void emit(String condition) {
+      void add(String target) {
+        final line = '$condition,$target$suffix';
+        out.add('  - ${r.type == 'geosite' ? yamlScalar(line) : line}');
+      }
+
+      add(action);
+      if (guardUdp && action == 'PROXY') add('REJECT');
+    }
+
     if (_inlined(r)) {
-      out.add('  - RULE-SET,${_inlineName(i)},$action$suffix');
+      emit('RULE-SET,${_inlineName(i)}');
       continue;
     }
     for (final v in r.values) {
@@ -724,16 +746,16 @@ List<String> _routingRuleLines(
         if (condition == null) {
           Log.e('routing: skipping geosite rule', 'no compiled list for $v');
         } else {
-          out.add('  - ${yamlScalar('$condition,$action')}');
+          emit(condition);
         }
         continue;
       }
       final value = r.type == 'geoip' ? v.toUpperCase() : v;
-      out.add('  - $type,$value,$action$suffix');
+      emit('$type,$value');
       if (r.type == 'process-name' &&
           processNamesNeedExe &&
           !v.toLowerCase().endsWith('.exe')) {
-        out.add('  - $type,$value.exe,$action$suffix');
+        emit('$type,$value.exe');
       }
     }
   }

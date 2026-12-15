@@ -245,7 +245,7 @@ proxy-groups:
       final proxy = (doc['proxy-groups'] as YamlList).last;
       expect(proxy['name'], 'PROXY');
       expect(proxy['proxies'], [kGroupName]);
-      expect((doc['rules'] as YamlList).last, 'MATCH,PROXY');
+      expect(doc['rules'], ['MATCH,PROXY', 'MATCH,REJECT']);
     });
 
     test('members are named by position, never by the provider\'s text', () {

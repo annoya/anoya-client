@@ -224,6 +224,34 @@ proxies:
     );
   });
 
+  test('UDP skipped by a TCP-only proxy stops at the same rule', () {
+    final parsed = parseSubscriptionBody('''
+proxies:
+  - {name: Work, type: trojan, server: work.example, port: 443, password: demo}
+proxy-groups:
+  - {name: Exit, type: select, proxies: [Work]}
+rules:
+  - DOMAIN,protected.example,Exit
+  - MATCH,Exit
+''');
+    final server = parsed.locations.single;
+    expect(loadYaml(mihomoTunConfigYaml(server))['rules'], [
+      'MATCH,PROXY',
+      'MATCH,REJECT',
+    ]);
+    final yaml = mihomoTunConfigYaml(
+      server,
+      clashPlan: parsed.plan,
+      planLocations: parsed.locations,
+    );
+    expect(loadYaml(yaml)['rules'], [
+      'DOMAIN,protected.example,g0',
+      'DOMAIN,protected.example,REJECT',
+      'MATCH,g0',
+      'MATCH,REJECT',
+    ]);
+  });
+
   test('no routing → full tunnel, process matching off', () {
     final yaml = mihomoTunConfigYaml(vlessLoc());
     expect(yaml, contains('find-process-mode: "off"'));
