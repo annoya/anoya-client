@@ -1,11 +1,12 @@
 package org.anoya.vpn;
 
+import android.os.ParcelFileDescriptor;
 import org.anoya.vpn.ITunnelCallback;
 
 interface ITunnel {
     void stop();
 
-    String reload(String config);
+    String reload(in ParcelFileDescriptor config);
 
     double connectedSince();
 

@@ -13,16 +13,33 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.Looper
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
 object VpnChannel {
+
+    private fun sendReload(context: Context, tunnel: ITunnel, config: String): String {
+        val file = File.createTempFile("reload-", ".yaml", context.cacheDir)
+        try {
+            file.outputStream().use { output ->
+                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { source ->
+                    check(file.delete()) { "cannot unlink temporary config" }
+                    output.write(config.toByteArray(Charsets.UTF_8))
+                    return tunnel.reload(source)
+                }
+            }
+        } finally {
+            file.delete()
+        }
+    }
 
     private var pendingStart: MethodChannel.Result? = null
     const val PREPARE_REQUEST = 24001
@@ -115,7 +132,7 @@ object VpnChannel {
                     calls.execute {
                         val t = tunnel
                         val err = if (t == null) "tunnel is not running"
-                                  else runCatching { t.reload(config) }
+                                  else runCatching { sendReload(context, t, config) }
                                       .getOrElse { it.message ?: "reload failed" }
                         if (err.isEmpty()) persist(context, config, logEnabled, call.argument<String>("notice"))
                         main.post {

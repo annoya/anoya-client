@@ -147,6 +147,10 @@ Android reads the saved configuration before replacing the VPN interface.
 If preparation or `establish()` fails, resume monitoring the existing tunnel.
 A successful `establish()` transfers the routes to the new interface.
 
+Send Android reloads as a read-only file descriptor. Unlink the private
+temporary file before writing credentials. Binder carries only the descriptor,
+and the app persists the YAML after the service accepts it.
+
 ## Invariants
 
 - The engine runs inside the extension process. Nothing downloads, extracts or

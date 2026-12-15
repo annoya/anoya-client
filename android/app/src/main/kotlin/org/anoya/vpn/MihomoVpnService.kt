@@ -16,6 +16,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.Looper
 import android.system.Os
 import android.system.OsConstants
@@ -66,8 +67,10 @@ class MihomoVpnService : VpnService() {
     private val binder = object : ITunnel.Stub() {
         override fun stop() = shutdown()
 
-        override fun reload(config: String): String {
+        override fun reload(source: ParcelFileDescriptor): String {
             return try {
+                val config = ParcelFileDescriptor.AutoCloseInputStream(source)
+                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
                 executor.submit<String> {
                     val fd = tunFd ?: return@submit "tunnel is not running"
                     try {
