@@ -47,7 +47,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   Timer? _timer;
   DateTime _lastReapply = DateTime.fromMillisecondsSinceEpoch(0);
 
-  bool _reapplyPending = false;
+  Timer? _deferredPoll;
 
   bool _stopExpected = false;
   StreamSubscription<VpnStatus>? _statusSub;
@@ -56,6 +56,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   ProfilesState build() {
     _timer = Timer.periodic(kConfigPollInterval, (_) => _poll());
     ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() => _deferredPoll?.cancel());
     listenSelf((_, next) => _scheduleRenewal(next));
     ref.onDispose(() => _renewalTimer?.cancel());
     _watchForSilentFailures();
@@ -393,7 +394,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     state = state.copyWith(switching: true);
     try {
       await core.reload(await buildNormConfig(p), selection);
-      _reapplyPending = false;
+      _deferredPoll?.cancel();
       state = state.copyWith(switching: false);
     } catch (e) {
       Log.e('hot switch failed', '$e');
@@ -504,9 +505,19 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (selection != null && state.selectedLocationId != selection) {
       state = state.copyWith(selectedLocationId: selection);
     }
+    if (live && current.type != ProfileType.amnezia) {
+      if (state.switching || state.preparing) return current;
+      final accepted = await maybeReapply(current, merged);
+      if (!accepted || !ref.mounted || !identical(_byId(id), current)) {
+        return current;
+      }
+    }
     await _replace(merged);
     await RuleListStore.prune(_liveRuleLists());
-    if (id == state.activeId) await syncTunnelConfig();
+    if (id == state.activeId &&
+        (!live || current.type == ProfileType.amnezia)) {
+      await syncTunnelConfig();
+    }
     return _byId(id) ?? merged;
   }
 
@@ -692,7 +703,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       await _tunnelTakesOver(core);
       if (run != _connectRun) return;
       _lastReapply = DateTime.now();
-      _reapplyPending = false;
+      _deferredPoll?.cancel();
       await ref.read(onDemandProvider.notifier).onConnected();
       if (p.usesSubscriptionRules) unawaited(_completeLists(p.id, core));
     } catch (e) {
@@ -856,29 +867,28 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (p == null || !p.isRefreshable) return;
     if (!isDueForRefresh(p)) return;
     try {
-      final after = await refreshActive();
-      if (p.type != ProfileType.amnezia) await maybeReapply(p, after);
+      await refreshActive();
     } catch (e) {
       Log.e('profile poll failed', '$e');
     }
   }
 
   @visibleForTesting
-  Future<void> maybeReapply(Profile before, Profile after) async {
+  Future<bool> maybeReapply(Profile before, Profile after) async {
     final core = ref.read(vpnCoreProvider);
-    if (core.status != VpnStatus.connected) return;
+    if (core.status != VpnStatus.connected) return false;
 
-    if (state.activeId != before.id || after.id != before.id) return;
+    if (state.activeId != before.id || after.id != before.id) return false;
     if (after.account != null && !after.account!.canConnect) {
       Log.i('poll: account ${after.account!.status} — disconnecting');
       await disconnect();
       state = state.copyWith(
         error: describeAccountStatus(after.account!.status),
       );
-      return;
+      return true;
     }
     final locId = state.selectionId;
-    if (locId == null) return;
+    if (locId == null) return false;
     final gone =
         !after.usesSubscriptionRules &&
         (ProxyGroup.isGroupId(locId)
@@ -886,7 +896,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
             : after.locations.every((l) => l.id != locId));
     if (gone) {
       Log.i('poll: connected server no longer offered — tunnel left running');
-      return;
+      return false;
     }
 
     String policy(Profile p) => jsonEncode([
@@ -906,22 +916,38 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
                 jsonEncode(after.plan?.toJson()) ||
             jsonEncode(before.locations.map((l) => l.proxy).toList()) !=
                 jsonEncode(after.locations.map((l) => l.proxy).toList()));
-    if (!routingDiff && !proxyDiff && !planDiff && !_reapplyPending) return;
-    if (DateTime.now().difference(_lastReapply) < kReapplyMinGap) {
-      _reapplyPending = true;
-      Log.i('poll: active config changed, reapply deferred (rate limit)');
-      return;
+    if (!routingDiff && !proxyDiff && !planDiff) return true;
+    final remaining = kReapplyMinGap - DateTime.now().difference(_lastReapply);
+    if (remaining > Duration.zero) {
+      _deferredPoll?.cancel();
+      _deferredPoll = Timer(remaining, () async {
+        if (!ref.mounted ||
+            state.activeId != before.id ||
+            core.status != VpnStatus.connected) {
+          return;
+        }
+        try {
+          await refreshActive();
+        } catch (e) {
+          Log.e('deferred profile poll failed', '$e');
+        }
+      });
+      return false;
     }
+    final active = state.active;
     final config = await buildNormConfig(after);
     if (!ref.mounted ||
-        state.activeId != before.id ||
+        !identical(state.active, active) ||
         state.selectionId != locId ||
-        core.status != VpnStatus.connected)
-      return;
-    _reapplyPending = false;
+        state.switching ||
+        core.status != VpnStatus.connected) {
+      return false;
+    }
     Log.i('poll: active config changed — hot-reloading to apply');
-    _lastReapply = DateTime.now();
     await core.reload(config, locId);
+    _lastReapply = DateTime.now();
+    _deferredPoll?.cancel();
+    return true;
   }
 
   Object? _proxyOf(Profile p, String locId) {

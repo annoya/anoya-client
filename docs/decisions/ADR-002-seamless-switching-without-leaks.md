@@ -124,6 +124,10 @@ the user gets a dialog.
 A refused routing or group choice restores the previous profile in memory
 and in profile storage, just like a refused location switch.
 
+A connected refresh proposes a new bundle to the engine before replacing
+the accepted profile. Rejection keeps the previous comparison baseline so
+an identical response retries. A rate-limited refresh runs again after the gap.
+
 ## Invariants
 
 - No code on the switch path calls `stop`, `start`, or

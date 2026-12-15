@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:anoya/core/parsers/subscription.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -277,6 +280,47 @@ void main() {
           ProfilesController.mergeRefreshed(live, offered).locations,
           offered.locations,
         );
+      },
+    );
+
+    test(
+      'a refused refresh keeps the accepted profile and retries the same feed',
+      () async {
+        useMemorySecrets();
+        String feed(String host) =>
+            'proxies: [{name: Office, type: trojan, server: $host.example, port: 443, password: demo}]';
+        final original = Profile(
+          id: 'p',
+          name: 'Office',
+          type: ProfileType.subscription,
+          subscriptionUrl: 'https://feed.example/list',
+          locations: parseSubscriptionBody(feed('old')).locations,
+          rendering: 'plain',
+          providerRoutingProbed: true,
+          subscriptionRules: false,
+        );
+        final core = _RecordingCore(VpnStatus.connected);
+        final container = ProviderContainer(
+          overrides: [
+            vpnCoreProvider.overrideWithValue(core),
+            profilesControllerProvider.overrideWith(
+              () => _FixedProfiles([original], false),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final ctrl = container.read(profilesControllerProvider.notifier);
+        Future<Profile> refresh() => http.runWithClient(
+          ctrl.refreshActive,
+          () => MockClient((_) async => http.Response(feed('new'), 200)),
+        );
+        core.failReload = true;
+        await expectLater(refresh(), throwsStateError);
+        expect(ctrl.state.active, same(original));
+        core.failReload = false;
+        final accepted = await refresh();
+        expect(accepted.locations.single.proxy['server'], 'new.example');
+        expect(core.calls, ['reload', 'reload']);
       },
     );
 
