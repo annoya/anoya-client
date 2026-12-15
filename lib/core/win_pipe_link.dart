@@ -17,7 +17,7 @@ class WinPipeLink implements PipeLink {
   final String path;
   HANDLE? _handle;
   final _incoming = StreamController<List<int>>();
-  Isolate? _reader;
+  HANDLE? _closing;
 
   @override
   Stream<List<int>> get incoming => _incoming.stream;
@@ -43,12 +43,33 @@ class WinPipeLink implements PipeLink {
     } finally {
       calloc.free(name);
     }
-    _handle = handle;
+    final closing = CreateEvent(null, true, false, null).value;
+    if (!closing.isValid) {
+      CloseHandle(handle);
+      throw StateError('cannot create pipe shutdown event');
+    }
     final port = ReceivePort();
-    _reader = await Isolate.spawn(_readLoop, (handle.address, port.sendPort));
+    try {
+      await Isolate.spawn(_readLoop, (
+        handle.address,
+        closing.address,
+        port.sendPort,
+      ));
+    } catch (_) {
+      CloseHandle(handle);
+      CloseHandle(closing);
+      port.close();
+      rethrow;
+    }
+    _handle = handle;
+    _closing = closing;
     port.listen((msg) {
       if (msg == null) {
         port.close();
+        _handle = null;
+        _closing = null;
+        CloseHandle(handle);
+        CloseHandle(closing);
         _incoming.close();
       } else {
         _incoming.add(msg as Uint8List);
@@ -56,26 +77,28 @@ class WinPipeLink implements PipeLink {
     });
   }
 
-  // Return values and GetLastError ignored: the VM overwrites the last error.
   static int _transfer(
     HANDLE handle,
-    void Function(Pointer<OVERLAPPED> overlapped) start,
-  ) {
+    Win32Result<bool> Function(Pointer<OVERLAPPED> overlapped) start, {
+    HANDLE? closing,
+  }) {
     final overlapped = calloc<OVERLAPPED>();
     final count = calloc<Uint32>();
     final event = CreateEvent(null, true, false, null).value;
     try {
       if (!event.isValid) return -1;
       overlapped.ref.hEvent = event;
-      start(overlapped);
-      // A call that fails at once never signals the event; only the pipe can say it is gone.
-      while (WaitForSingleObject(event, 100).value == WAIT_TIMEOUT) {
-        if (PeekNamedPipe(handle, null, 0, null, null, null).value) continue;
-        CancelIoEx(handle, overlapped);
-        WaitForSingleObject(event, 1000);
-        return -1;
+      final result = start(overlapped);
+      if (!result.value && result.error != ERROR_IO_PENDING) return -1;
+      if (!result.value && closing != null) {
+        while (WaitForSingleObject(event, 100).value == WAIT_TIMEOUT) {
+          if (WaitForSingleObject(closing, 0).value == WAIT_TIMEOUT) continue;
+          CancelIoEx(handle, overlapped);
+          break;
+        }
       }
-      if (!GetOverlappedResult(handle, overlapped, count, false).value) {
+      // Cancellation is asynchronous. Keep the buffer and OVERLAPPED alive until completion.
+      if (!GetOverlappedResult(handle, overlapped, count, true).value) {
         return -1;
       }
       return count.value;
@@ -86,16 +109,18 @@ class WinPipeLink implements PipeLink {
     }
   }
 
-  static void _readLoop((int, SendPort) args) {
-    final (address, port) = args;
+  static void _readLoop((int, int, SendPort) args) {
+    final (address, closeAddress, port) = args;
+    final closing = HANDLE(Pointer.fromAddress(closeAddress));
     final handle = HANDLE(Pointer.fromAddress(address));
     const size = 64 * 1024;
     final buf = calloc<Uint8>(size);
     try {
-      while (true) {
+      while (WaitForSingleObject(closing, 0).value == WAIT_TIMEOUT) {
         final read = _transfer(
           handle,
           (o) => ReadFile(handle, buf, size, null, o),
+          closing: closing,
         );
         if (read <= 0) break;
         port.send(Uint8List.fromList(buf.asTypedList(read)));
@@ -120,7 +145,10 @@ class WinPipeLink implements PipeLink {
           (o) =>
               WriteFile(handle, buf + offset, bytes.length - offset, null, o),
         );
-        if (written <= 0) break;
+        if (written <= 0) {
+          close();
+          break;
+        }
         offset += written;
       }
     } finally {
@@ -130,12 +158,8 @@ class WinPipeLink implements PipeLink {
 
   @override
   void close() {
-    final handle = _handle;
-    if (handle != null) {
-      CloseHandle(handle);
-      _handle = null;
-    }
-    _reader?.kill(priority: Isolate.immediate);
-    _reader = null;
+    _handle = null;
+    final closing = _closing;
+    if (closing != null) SetEvent(closing);
   }
 }

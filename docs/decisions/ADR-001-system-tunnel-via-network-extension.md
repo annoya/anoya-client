@@ -151,6 +151,9 @@ Send Android reloads as a read-only file descriptor. Unlink the private
 temporary file before writing credentials. Binder carries only the descriptor,
 and the app persists the YAML after the service accepts it.
 
+Windows waits only for accepted pipe operations. Shutdown signals the reader,
+which drains canceled I/O before releasing native buffers and closing handles.
+
 ## Invariants
 
 - The engine runs inside the extension process. Nothing downloads, extracts or
