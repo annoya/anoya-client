@@ -85,6 +85,9 @@ it. A transfer that never leaves the local network is not affected by that.
   - The Windows installer allows Anoya through the firewall on private
     networks only.
 
+DNS protection belongs to the receiving device. Importing settings retains
+its local value so a phone cannot change desktop TUN strict routing.
+
 ## Invariants
 
 All pinned by `test/device_transfer_test.dart` unless noted.

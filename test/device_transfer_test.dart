@@ -264,6 +264,15 @@ void main() {
       },
     );
 
+    test('receiving settings preserves local DNS protection', () async {
+      await RoutingPrefsStore.save(const RoutingPrefs(dnsProtection: true));
+      final c = await open();
+      addTearDown(c.dispose);
+      await c.read(transferInboxProvider).add(await arriving(link('p1')));
+      expect((await RoutingPrefsStore.load()).dnsProtection, isTrue);
+      expect(c.read(routingPrefsProvider).dnsProtection, isTrue);
+    });
+
     test('a configuration that came before is updated, not doubled', () async {
       final c = await open();
       addTearDown(c.dispose);

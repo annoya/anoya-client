@@ -40,9 +40,10 @@ class TransferInbox {
       await _ref
           .read(routingPrefsProvider.notifier)
           .adoptSynced(
-            (p) => RoutingPrefs.fromJson(
-              routing,
-            ).copyWith(geoUpdatedAt: p.geoUpdatedAt),
+            (p) => RoutingPrefs.fromJson(routing).copyWith(
+              geoUpdatedAt: p.geoUpdatedAt,
+              dnsProtection: p.dnsProtection,
+            ),
           );
       routingTouched = true;
     }
