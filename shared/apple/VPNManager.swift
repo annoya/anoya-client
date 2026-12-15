@@ -337,10 +337,19 @@ final class VPNManager {
         guard let m = await adopt(),
               let session = m.connection as? NETunnelProviderSession,
               session.status == .connected else { throw tunnelNotRunning }
-        let failure = try await ask(session, "reload:\(config)")
-        guard failure == "ok" else {
+        let ticket = UUID().uuidString
+        let deadline = ProcessInfo.processInfo.systemUptime + Self.providerMessageTimeout
+        let reply: String
+        do {
+            reply = try await ask(session, "reload:\(ticket):\(deadline):\(config)")
+        } catch {
+            guard session.status == .connected else { throw error }
+            // This request waits behind the original reload, without applying it twice.
+            reply = try await ask(session, "reload-status:\(ticket)", timeout: 60)
+        }
+        guard reply == "ok" else {
             throw NSError(domain: "vpn", code: 3,
-                          userInfo: [NSLocalizedDescriptionKey: failure.isEmpty ? "missing reload acknowledgement" : failure])
+                          userInfo: [NSLocalizedDescriptionKey: reply.isEmpty ? "missing reload acknowledgement" : reply])
         }
         NSLog("VPN-NATIVE: hot-reloaded tunnel config (\(config.count) bytes)")
         if let notice { _ = try? await ask(session, "notice:\(notice)") }

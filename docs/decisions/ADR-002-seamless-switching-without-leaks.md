@@ -24,7 +24,7 @@ choice between them decides how much of the rest is possible.
 ## Decision
 
 **Switching is a hot reload of the engine under a standing session.** The app
-sends `reload:<yaml>` to the running extension over `sendProviderMessage`; the
+sends `reload:<ticket>:<uptime-deadline>:<yaml>` to the running extension over `sendProviderMessage`; the
 extension calls into Go with the same tunnel file descriptor; mihomo parses the
 new config and applies it. The NE session, the packet flow and the fd are never
 touched, so the OS routing table never changes and there is no window for
@@ -134,6 +134,10 @@ DIRECT connections as well. A routine list sync skips an unchanged digest.
 
 Apple reload succeeds only with an explicit `ok` reply. Missing, empty or
 undecodable replies cannot authorize persistence of a proposed configuration.
+
+A reload that misses its IPC deadline is reconciled by asking for the ticket
+of the applied request under the same extension lock. A queued request cannot
+start after its deadline. A lost result never causes a second application.
 
 ## Invariants
 

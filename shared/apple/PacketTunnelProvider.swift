@@ -472,27 +472,41 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
         return raw >= 0 && raw < stopReasonNames.count ? stopReasonNames[raw] : "unknown"
     }
 
+    private let reloadLock = NSLock()
+    private var appliedTicket: String?
+
+    private func applyReload(_ request: String) -> String {
+        let fields = request.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
+        guard fields.count == 4, let deadline = Double(fields[2]),
+              deadline >= ProcessInfo.processInfo.systemUptime else { return "expired reload" }
+        let fd = tunFd
+        guard fd > 0 else { return "tunnel has no fd" }
+        let config = String(fields[3])
+        let failure = reloadEngine(fd: fd, config: config)
+        applyEngineLogLevel(logEnabled)
+        if let failure {
+            log("hot reload failed")
+            return failure
+        }
+        appliedTicket = String(fields[1])
+        log("hot reload applied (\(config.count) bytes)")
+        return "ok"
+    }
+
     private static let tunnelOutbound = "PROXY"
 
     override func handleAppMessage(_ messageData: Data, completionHandler: ((Data?) -> Void)?) {
         let request = String(data: messageData, encoding: .utf8) ?? ""
         mark("app message", detail: String(request.prefix { $0 != ":" }.prefix(16)))
         if request.hasPrefix("reload:") {
-            let config = String(request.dropFirst("reload:".count))
-            let fd = tunFd
-            guard fd > 0 else {
-                completionHandler?(Data("tunnel has no fd".utf8))
-                return
-            }
-            let failure = reloadEngine(fd: fd, config: config)
-            // Reload overwrites the log level from the YAML.
-            applyEngineLogLevel(logEnabled)
-            if failure != nil {
-                log("hot reload failed")
-            } else {
-                log("hot reload applied (\(config.count) bytes)")
-            }
-            completionHandler?(Data((failure ?? "ok").utf8))
+            let reply = reloadLock.withLock { applyReload(request) }
+            completionHandler?(Data(reply.utf8))
+            return
+        }
+        if request.hasPrefix("reload-status:") {
+            let ticket = String(request.dropFirst("reload-status:".count))
+            let applied = reloadLock.withLock { appliedTicket == ticket }
+            completionHandler?(Data((applied ? "ok" : "reload not applied").utf8))
             return
         }
         if request.hasPrefix("group:") {
