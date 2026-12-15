@@ -6,6 +6,7 @@ import 'dns_plan.dart';
 import 'engine_config_text.dart';
 import 'geosite_lists.dart';
 import 'log.dart';
+import 'routing_prefs.dart';
 import 'norm_config.dart';
 
 String mihomoTunConfigYaml(
@@ -39,7 +40,14 @@ String mihomoTunConfigYaml(
   final geosite = _Geosite(geositeFiles);
   final parts = clashPlan == null
       ? null
-      : _planParts(clashPlan, planLocations, planChoices, listPaths, geosite);
+      : _planParts(
+          clashPlan,
+          planLocations,
+          planChoices,
+          listPaths,
+          geosite,
+          lanDirect: routing?.rules.any(kLanDirectRules.contains) ?? false,
+        );
   if (parts != null) {
     proxyLines.addAll(parts.proxies);
     groupLines.addAll(parts.groups);
@@ -95,6 +103,7 @@ String mihomoTunConfigYaml(
     listPaths,
     processNamesNeedExe,
     geosite,
+    privateRoutes: parts?.privateRoutes ?? const [],
     guardUdp: !shape.carriesUdp,
   );
   final providers = [
@@ -252,6 +261,7 @@ typedef _PlanParts = ({
   List<String> groups,
   List<String> providers,
   List<String> rules,
+  List<String> privateRoutes,
   List<String> directNames,
   String entry,
   Set<String> outbounds,
@@ -267,8 +277,9 @@ _PlanParts _planParts(
   List<Location> locations,
   Map<String, String> choices,
   Map<String, String> listPaths,
-  _Geosite geosite,
-) {
+  _Geosite geosite, {
+  required bool lanDirect,
+}) {
   final locIndex = {for (final (i, l) in locations.indexed) l.id: i};
   final groupIndex = {for (final (i, g) in plan.groups.indexed) g.name: i};
   final rendered = <int, Map<String, dynamic>>{};
@@ -359,6 +370,7 @@ _PlanParts _planParts(
     for (final l in plan.inline) l.name: l.behavior,
   };
   final rules = <String>[];
+  final privateRoutes = <String>[];
   final directNames = <String>[];
   final carriesUdp =
       rendered.isNotEmpty && rendered.values.every((p) => p['udp'] == true);
@@ -378,13 +390,16 @@ _PlanParts _planParts(
     final line = r.isCatchAll
         ? 'MATCH,$target'
         : [head, target, ...r.options].join(',');
-    rules.add('  - ${yamlScalar(line)}');
+    final lines = lanDirect && r.type == 'IP-CIDR' && withinLan(r.payload)
+        ? privateRoutes
+        : rules;
+    lines.add('  - ${yamlScalar(line)}');
     // mihomo skips matching rules whose selected outbound cannot carry UDP.
     if (!carriesUdp && target != 'DIRECT' && target != 'REJECT') {
       final reject = r.isCatchAll
           ? 'MATCH,REJECT'
           : [head, 'REJECT', ...r.options].join(',');
-      rules.add('  - ${yamlScalar(reject)}');
+      lines.add('  - ${yamlScalar(reject)}');
     }
     if (nameOf(resolvePlanRef(r.target, plan, choices)) == 'DIRECT') {
       directNames.addAll(switch (r.type) {
@@ -421,6 +436,7 @@ _PlanParts _planParts(
     groups: groups,
     providers: providers,
     rules: rules,
+    privateRoutes: privateRoutes,
     directNames: directNames,
     entry: entry,
     outbounds: {
@@ -707,10 +723,15 @@ List<String> _routingRuleLines(
   bool processNamesNeedExe,
   _Geosite geosite, {
   required bool guardUdp,
+  required List<String> privateRoutes,
 }) {
-  if (routing == null) return const [];
+  if (routing == null) return privateRoutes;
   final out = <String>[];
   for (final (i, r) in routing.rules.indexed) {
+    if (privateRoutes.isNotEmpty && kLanDirectRules.contains(r)) {
+      out.addAll(privateRoutes);
+      privateRoutes = const [];
+    }
     final type = _ruleTypeMap[r.type];
     final action = _actionMap[r.action];
     if (r.needsRuleList && !paths.containsKey(r.value)) {
@@ -761,7 +782,7 @@ List<String> _routingRuleLines(
       }
     }
   }
-  return out;
+  return [...out, ...privateRoutes];
 }
 
 class _Geosite {

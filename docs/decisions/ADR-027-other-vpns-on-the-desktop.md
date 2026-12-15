@@ -61,6 +61,10 @@ Windows. With Anoya connected, corporate resources stopped opening.
   order; the rest of the routing stays after. Otherwise a server routing
   `10.20.0.0/16` would be silently overridden.
 
+In subscription mode keep explicit IP-CIDR routes within the LAN ranges
+immediately before the general LAN bypass. Preserve their targets and options,
+and preserve the provider's original order when LAN bypass is off.
+
 ## Invariants
 
 - No `strict-route` unless asked for — `test/mihomo_tun_config_test.dart`

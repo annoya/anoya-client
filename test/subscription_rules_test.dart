@@ -5,6 +5,7 @@ import 'package:anoya/core/clash_plan.dart';
 import 'package:anoya/core/mihomo_tun_config.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/subscription.dart';
+import 'package:anoya/core/routing_prefs.dart';
 import 'package:anoya/core/profile.dart';
 import 'package:anoya/state/profiles_controller.dart';
 
@@ -173,6 +174,28 @@ proxy-groups:
     );
 
     YamlMap doc(String yaml) => loadYaml(yaml) as YamlMap;
+
+    test('private subscription subnets beat LAN only when LAN is added', () {
+      final p = parseSubscriptionBody('''
+proxies: [{name: A, type: trojan, server: a.example, port: 443, udp: true}]
+rules: ['DOMAIN,example.org,DIRECT','IP-CIDR,10.20.0.0/16,A,no-resolve','MATCH,DIRECT']
+''');
+      List rules(Routing? routing) =>
+          doc(
+                mihomoTunConfigYaml(
+                  p.locations.first,
+                  planLocations: p.locations,
+                  clashPlan: p.plan,
+                  routing: routing,
+                ),
+              )['rules']
+              as List;
+      expect(rules(null).first, 'DOMAIN,example.org,DIRECT');
+      expect(rules(Routing(mode: 'full', rules: kLanDirectRules)).take(2), [
+        'IP-CIDR,10.20.0.0/16,p0,no-resolve',
+        'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
+      ]);
+    });
 
     test('groups and rules reach the engine under positional names', () {
       final d = doc(render());
