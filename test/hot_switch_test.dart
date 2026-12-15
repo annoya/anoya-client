@@ -10,6 +10,7 @@ import 'package:anoya/core/ds.dart';
 import 'package:anoya/core/mihomo_tun_config.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/on_demand.dart';
+import 'package:anoya/core/profile_store.dart';
 import 'package:anoya/core/profile.dart';
 import 'package:anoya/core/routing_prefs.dart';
 import 'package:anoya/core/theme.dart';
@@ -241,6 +242,18 @@ void main() {
       expect(ctrl.state.activeId, 'p2');
       expect(ctrl.state.selectionId, 'p2-b');
       expect(core.calls, isEmpty);
+    });
+
+    test('a rejected rule set is rolled back in memory and storage', () async {
+      useMemorySecrets();
+      final (core, ctrl) = harness(VpnStatus.connected);
+      final prior = ctrl.state.active!.ruleSetId;
+      core.failReload = true;
+      await ctrl.setRuleSet('p1', 'work');
+      expect(core.calls, ['reload']);
+      expect(ctrl.state.active!.ruleSetId, prior);
+      expect((await ProfileStore.load()).first.ruleSetId, prior);
+      expect(ctrl.state.error, isNotNull);
     });
 
     test('a poll reapply on a live tunnel is reload-only too', () async {

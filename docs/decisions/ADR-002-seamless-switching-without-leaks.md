@@ -121,6 +121,9 @@ off the stack answers echo requests itself.
 **Errors never disconnect.** The tunnel keeps running on the previous config and
 the user gets a dialog.
 
+A refused routing or group choice restores the previous profile in memory
+and in profile storage, just like a refused location switch.
+
 ## Invariants
 
 - No code on the switch path calls `stop`, `start`, or

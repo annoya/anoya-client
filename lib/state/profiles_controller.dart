@@ -381,7 +381,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
               L10n.current.profilesPreviousServerStillInUse,
         ),
       );
-      await _undoSelection(undo, attempted);
+      await _undoSelection(undo, attempted, profile: true);
       return;
     }
     state = state.copyWith(switching: false);
@@ -526,6 +526,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
             p.providerRuleListsEnabled || (enabled && p.plan!.lists.isNotEmpty),
       ),
     );
+    if (_byId(profileId)?.subscriptionRules != enabled) return false;
     if (enabled && p.plan!.lists.isNotEmpty) {
       unawaited(syncRuleLists(profileId));
     }
@@ -604,8 +605,9 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await ready;
     final p = _byId(profileId);
     if (p == null) return;
+    final before = state;
     await _replace(change(p));
-    if (profileId == state.activeId) await _applySelection();
+    if (profileId == state.activeId) await _applySelection(undo: before);
   }
 
   Future<void>? _connecting;
