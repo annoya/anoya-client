@@ -234,7 +234,8 @@ answer; see ADR-004.
 ## Evidence
 
 Every claim above was settled by running the tunnel, not by reading code.
-`scripts/leak-check.sh` generates ICMP/TCP/DNS toward fixed public
+`scripts/leak-check.sh` requires three healthy captures and a UDP/443 control
+packet on the tunnel. It generates ICMP/TCP/UDP/DNS toward fixed public
 addresses and captures both the physical interface and the utun, so "the OS
 never gave it to the tunnel" can be told apart from "it went out both ways".
 

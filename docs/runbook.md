@@ -14,11 +14,12 @@ sudo scripts/leak-check.sh        # until Ctrl-C
 sudo scripts/leak-check.sh 120    # or for N seconds
 ```
 
-It generates ICMP, TCP and DNS toward fixed public resolvers, captures both the
+It generates ICMP, TCP, UDP/443 and DNS toward fixed public resolvers, captures both the
 physical interface and the utun, and fails on any test packet seen outside the
 tunnel. Reading the result:
 
-- `CLEAN` — nothing escaped.
+- `CLEAN` requires three healthy captures and a UDP/443 probe inside the tunnel.
+- `INCONCLUSIVE` (exit 2) means the capture or its positive control failed.
 - `ICMP LEAK … also went through utun` — the engine forwarded it itself; check
   that `disable-icmp-forwarding: true` is in the config in force (reconnect to
   apply a newer one).

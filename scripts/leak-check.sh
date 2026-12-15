@@ -28,12 +28,22 @@ INTUN="$(mktemp -t leakcheck-tun)"
 : > "$LEAKS"; : > "$ICMPS"; : > "$INTUN"
 
 cleanup() {
+  local code=$? p
   trap - INT TERM EXIT
-  # Children first: killing a subshell leaves its root tcpdump orphaned.
+  trap 'rm -f "$LEAKS" "$ICMPS" "$INTUN" "$LEAKS.err" "$ICMPS.err" "$INTUN.err"' EXIT
+  if ! captures_alive; then valid=0; fi
   for p in $(jobs -p); do pkill -TERM -P "$p" 2>/dev/null || true; done
-  # shellcheck disable=SC2046
-  kill $(jobs -p) 2>/dev/null || true
+  for p in $(jobs -p); do kill -TERM "$p" 2>/dev/null || true; done
+  for p in "${captures[@]:-}"; do
+    wait "$p" || valid=0
+  done
   wait 2>/dev/null || true
+  for log in "$LEAKS.err" "$ICMPS.err" "$INTUN.err"; do
+    if ! grep -q 'listening on' "$log" || grep -Eq '^[1-9][0-9]* packets dropped' "$log"; then
+      valid=0
+      cat "$log" >&2
+    fi
+  done
   echo
   bold "── result ──────────────────────────────"
   local leaked icmp tunneled icmp_in_tun
@@ -55,31 +65,69 @@ cleanup() {
     else
       echo "  Nothing ICMP inside $TUN_IF: the OS never routed it into the tunnel."
     fi
-    sed 's/^/  /' "$ICMPS" | head -5
+    head -5 "$ICMPS" | sed 's/^/  /'
   fi
 
   echo
   if [ "$leaked" -eq 0 ] && [ "$icmp" -eq 0 ]; then
+    if [ "$valid" -ne 1 ] || [ "$code" -ne 0 ] || [ "$tunneled" -eq 0 ] ||
+       ! grep -Eq '\.443: UDP' "$INTUN"; then
+      red "INCONCLUSIVE: capture failed or no UDP/443 control packet reached $TUN_IF"
+      exit 2
+    fi
     green "CLEAN: nothing escaped via $PHY_IF ($tunneled test packets stayed in the tunnel)"
-    rm -f "$LEAKS" "$ICMPS" "$INTUN"
     exit 0
   fi
   if [ "$leaked" -gt 0 ]; then
     red "LEAK: $leaked TCP/UDP/DNS packet(s) left via $PHY_IF instead of the tunnel:"
-    sed 's/^/  /' "$LEAKS" | head -40
+    head -40 "$LEAKS" | sed 's/^/  /'
   fi
-  rm -f "$LEAKS" "$ICMPS" "$INTUN"
   exit 1
 }
-trap cleanup INT TERM EXIT
+captures=()
+valid=0
+captures_alive() {
+  local p
+  [ "${#captures[@]}" -eq 3 ] || return 1
+  for p in "${captures[@]}"; do
+    kill -0 "$p" 2>/dev/null || return 1
+  done
+}
+trap cleanup EXIT
+trap 'exit 0' INT TERM
 
 bold "tunnel: $TUN_IF   physical: $PHY_IF   targets: ${TARGETS[*]}"
 echo "route to ${TARGETS[0]}: $(route -n get "${TARGETS[0]}" 2>/dev/null | awk '/interface:/{print $2}')"
 bold "switch locations/configurations in the app now; Ctrl-C to finish"
 
+TARGET_HOSTS="host ${TARGETS[0]} or host ${TARGETS[1]} or host ${TARGETS[2]}"
+NOT_LOCAL="not dst net 192.168.0.0/16 and not dst net 10.0.0.0/8 and not dst net 172.16.0.0/12 and not dst net 224.0.0.0/4 and not dst net fe80::/10 and not dst net fc00::/7 and not dst net ff00::/8"
+PLAIN_DNS="(udp port 53 or tcp port 53 or port 853) and $NOT_LOCAL"
+
+capture() {
+  local dest=$1
+  shift
+  (trap '' INT; exec tcpdump -l -n -U "$@") >"$dest" 2>"$dest.err" &
+  captures+=("$!")
+}
+capture "$LEAKS" -Q out -i "$PHY_IF" "($TARGET_HOSTS or ($PLAIN_DNS)) and not icmp"
+capture "$ICMPS" -Q out -i "$PHY_IF" "($TARGET_HOSTS) and icmp"
+capture "$INTUN" -i "$TUN_IF" "$TARGET_HOSTS or ($PLAIN_DNS)"
+for ((attempt=0; attempt<50; attempt++)); do
+  captures_alive || exit 2
+  if grep -q 'listening on' "$LEAKS.err" && grep -q 'listening on' "$ICMPS.err" &&
+     grep -q 'listening on' "$INTUN.err"; then
+    valid=1
+    break
+  fi
+  sleep 0.1
+done
+[ "$valid" -eq 1 ] || exit 2
+
 for t in "${TARGETS[@]}"; do
   ping -i 0.2 "$t" >/dev/null 2>&1 &
   ( while :; do
+      printf probe | nc -u -w 1 "$t" 443 >/dev/null 2>&1 || true
       curl -so /dev/null --connect-timeout 1 "https://$t/" || true
       sleep 0.2 # a fast refusal must not turn the probe into a SYN flood
     done ) &
@@ -95,23 +143,10 @@ done
     i=$((i + 1)); sleep 1
   done ) &
 
-TARGET_HOSTS="host ${TARGETS[0]} or host ${TARGETS[1]} or host ${TARGETS[2]}"
-NOT_LOCAL="not dst net 192.168.0.0/16 and not dst net 10.0.0.0/8 and not dst net 172.16.0.0/12 and not dst net 224.0.0.0/4 and not dst net fe80::/10 and not dst net fc00::/7 and not dst net ff00::/8"
-PLAIN_DNS="(udp port 53 or tcp port 53 or port 853) and $NOT_LOCAL"
-
-( tcpdump -l -n -U -Q out -i "$PHY_IF" "($TARGET_HOSTS or ($PLAIN_DNS)) and not icmp" 2>/dev/null \
-    | while IFS= read -r line; do
-        echo "$line" >> "$LEAKS"
-        red "LEAK  $line"
-      done ) &
-( tcpdump -l -n -U -Q out -i "$PHY_IF" "($TARGET_HOSTS) and icmp" 2>/dev/null \
-    | while IFS= read -r line; do echo "$line" >> "$ICMPS"; done ) &
-( tcpdump -l -n -U -i "$TUN_IF" "$TARGET_HOSTS or ($PLAIN_DNS)" 2>/dev/null \
-    | while IFS= read -r line; do echo "$line" >> "$INTUN"; done ) &
-
 START="$(date +%s)"
 LAST_IP=""
 while :; do
+  captures_alive || exit 2
   NOW="$(date +%s)"
   [ "$DURATION" -gt 0 ] && [ $((NOW - START)) -ge "$DURATION" ] && break
   IP="$(curl -s --max-time 2 https://api.ipify.org || echo '?')"
@@ -121,8 +156,8 @@ while :; do
   fi
   ROUTE_IF="$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')"
   case "$ROUTE_IF" in
-    utun*) ;;
-    *) red "WARNING: default route moved to '${ROUTE_IF:-?}' — the session dropped" ;;
+    "$TUN_IF") ;;
+    *) valid=0; red "WARNING: default route moved to '${ROUTE_IF:-?}' — the session dropped" ;;
   esac
   printf '  %ss elapsed · leaked: %s · icmp outside: %s · inside tunnel: %s\r' \
     "$((NOW - START))" "$(wc -l < "$LEAKS" | tr -d ' ')" \
