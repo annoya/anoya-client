@@ -598,6 +598,47 @@ rules: ['RULE-SET,ads,REJECT', 'MATCH,Office']
       },
     );
 
+    test(
+      'settings cannot commit a newly issued Amnezia peer on refusal',
+      () async {
+        const selection = 'amnezia_de_awg';
+        final original = Profile(
+          id: 'am',
+          type: ProfileType.amnezia,
+          name: 'Amnezia',
+          locations: [
+            Location(
+              id: selection,
+              label: 'Germany',
+              proxy: {'type': 'wireguard', 'server': 'old.example'},
+            ),
+          ],
+          amnezia: AmneziaState(
+            serviceType: 'premium',
+            serviceProtocol: 'awg',
+            userCountryCode: '',
+          ),
+        );
+        final ctrl = _RenewingProfiles([original], false);
+        final core = _RecordingCore(VpnStatus.connected)..failReload = true;
+        final container = ProviderContainer(
+          overrides: [
+            vpnCoreProvider.overrideWithValue(core),
+            profilesControllerProvider.overrideWith(() => ctrl),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(profilesControllerProvider);
+        await ctrl.reapplyTunnelConfig();
+        expect(ctrl.state.active, same(original));
+        expect(ctrl.state.error, isNotNull);
+        core.failReload = false;
+        await ctrl.selectLocation(selection);
+        expect(ctrl.state.selectedLocation!.proxy['server'], 'new.example');
+        expect(core.calls, ['reload', 'reload']);
+      },
+    );
+
     test('a routing change on a live Amnezia tunnel keeps the server it '
         'has', () async {
       final core = _RecordingCore(VpnStatus.connected);
@@ -735,7 +776,11 @@ class _RenewingProfiles extends _FixedProfiles {
   _RenewingProfiles(super.profiles, super.switching);
   int requests = 0;
   @override
-  Future<Profile> renewSelection(Profile p, String selection) async {
+  Future<Profile> renewSelection(
+    Profile p,
+    String selection, {
+    bool force = false,
+  }) async {
     requests++;
     return p.copyWith(
       locations: [

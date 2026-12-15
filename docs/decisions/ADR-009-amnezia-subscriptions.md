@@ -133,6 +133,10 @@ expiry. A live tunnel accepts the new server by hot reload before the app
 replaces the profile. Concurrent syncs share this operation. On failure the
 previous server stays selected and renewal is retried after a minute.
 
+During a live manual switch or settings update, stage an issued peer until
+reload succeeds. A background account response or config sync must not replace
+the peer while the engine is deciding whether to accept it.
+
 ## Invariants
 
 - The subscription key is a bearer credential: keychain only, never in
