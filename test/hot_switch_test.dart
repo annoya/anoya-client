@@ -15,6 +15,7 @@ import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/on_demand.dart';
 import 'package:anoya/core/profile_store.dart';
 import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/rule_list_store.dart';
 import 'package:anoya/core/routing_prefs.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/core/vpn_core.dart';
@@ -320,6 +321,70 @@ void main() {
         core.failReload = false;
         final accepted = await refresh();
         expect(accepted.locations.single.proxy['server'], 'new.example');
+        expect(core.calls, ['reload', 'reload']);
+      },
+    );
+
+    test(
+      'a background list-only update retries a refused reload and then settles',
+      () async {
+        useMemorySecrets();
+        messenger.setMockMethodCallHandler(
+          const MethodChannel('vpn/control'),
+          (call) async => call.method == 'shared_dir' ? tmp.path : null,
+        );
+        const body = '''
+proxies: [{name: Office, type: trojan, server: a.example, port: 443, password: demo}]
+rule-providers:
+  ads: {type: http, behavior: domain, url: 'https://lists.example/ads.yaml'}
+rules: ['RULE-SET,ads,REJECT', 'MATCH,Office']
+''';
+        final parsed = parseSubscriptionBody(body);
+        final original = Profile(
+          id: 'p',
+          name: 'Office',
+          type: ProfileType.subscription,
+          subscriptionUrl: 'https://feed.example/list',
+          locations: parsed.locations,
+          plan: parsed.plan,
+          rendering: 'plain',
+          providerRoutingProbed: true,
+          subscriptionRules: true,
+          providerRuleListsEnabled: true,
+        );
+        final file = File(
+          (await RuleListStore.pathFor(original.plan!.lists.single))!,
+        );
+        await file.writeAsString('payload: [old.example]');
+        await file.setLastModified(
+          DateTime.now().subtract(const Duration(days: 9)),
+        );
+        final core = _RecordingCore(VpnStatus.connected);
+        final container = ProviderContainer(
+          overrides: [
+            vpnCoreProvider.overrideWithValue(core),
+            profilesControllerProvider.overrideWith(
+              () => _FixedProfiles([original], false),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final ctrl = container.read(profilesControllerProvider.notifier);
+        Future<Profile> refresh() => http.runWithClient(
+          ctrl.refreshActive,
+          () => MockClient(
+            (req) async => http.Response(
+              req.url.host == 'lists.example' ? 'payload: [new.example]' : body,
+              200,
+            ),
+          ),
+        );
+        core.failReload = true;
+        await expectLater(refresh(), throwsStateError);
+        core.failReload = false;
+        await refresh();
+        await refresh();
+        await ctrl.syncRuleLists('p');
         expect(core.calls, ['reload', 'reload']);
       },
     );

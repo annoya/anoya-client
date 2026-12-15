@@ -139,6 +139,10 @@ A reload that misses its IPC deadline is reconciled by asking for the ticket
 of the applied request under the same extension lock. A queued request cannot
 start after its deadline. A lost result never causes a second application.
 
+Subscription polls check the same file revisions as explicit list updates.
+A changed list stays pending across a rejected reload even if the next fetch
+finds a fresh local file and skips the download.
+
 ## Invariants
 
 - No code on the switch path calls `stop`, `start`, or

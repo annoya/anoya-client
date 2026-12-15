@@ -494,8 +494,13 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await ready;
     final p = _byId(id);
     if (p == null) throw StateError('unknown profile $id');
+    final lists = _activeLists(p);
+    final priorRevision = await _listRevision(lists);
     final updated = await configSourceFor(p).refresh();
     if (identical(updated, p)) return p;
+    if (priorRevision != await _listRevision(_activeLists(updated))) {
+      _pendingLists.add(id);
+    }
     final current = _byId(id);
     if (current == null) return updated;
     if (current.type == ProfileType.amnezia && !identical(current, p)) {
@@ -518,6 +523,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
         return current;
       }
     }
+    _pendingLists.remove(id);
     await _replace(merged);
     await RuleListStore.prune(_liveRuleLists());
     if (id == state.activeId &&
@@ -602,25 +608,36 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     );
   }
 
+  static List<RuleList> _activeLists(Profile p) {
+    if (!p.providerRuleListsEnabled) return const [];
+    if (p.usesSubscriptionRules) return p.plan!.lists;
+    if (p.routing != null || !p.providerRoutingEnabled) return const [];
+    return p.providerRouting?.lists ?? const [];
+  }
+
+  static Future<String> _listRevision(List<RuleList> lists) async {
+    if (lists.isEmpty) return '';
+    return RuleListStore.revision(await RuleListStore.availablePaths(lists));
+  }
+
   final _pendingLists = <String>{};
 
   Future<List<RuleListStatus>> syncRuleLists(String profileId) async {
     await ready;
-    final lists = _listsOf(_byId(profileId));
+    final profile = _byId(profileId);
+    if (profile == null) return const [];
+    final lists = _listsOf(profile);
     if (lists.isEmpty) return const [];
-    Future<String> revision() async =>
-        RuleListStore.revision(await RuleListStore.availablePaths(lists));
-    final before = await revision();
+    final activeLists = _activeLists(profile);
+    final before = await _listRevision(activeLists);
     final status = await RuleListStore.sync(lists);
     ref.invalidate(providerRuleListsProvider(profileId));
-    final changed = before != await revision();
+    final changed = before != await _listRevision(activeLists);
     final p = state.active;
     if (p != null &&
         p.id == profileId &&
         state.activeId == profileId &&
-        p.providerRuleListsEnabled &&
-        (p.usesSubscriptionRules ||
-            (p.providerRoutingEnabled && p.providerRouting != null)) &&
+        _activeLists(p).isNotEmpty &&
         (_pendingLists.contains(profileId) || changed)) {
       _pendingLists.add(profileId);
       await _applySelection();
@@ -946,7 +963,12 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
                 jsonEncode(after.plan?.toJson()) ||
             jsonEncode(before.locations.map((l) => l.proxy).toList()) !=
                 jsonEncode(after.locations.map((l) => l.proxy).toList()));
-    if (!routingDiff && !proxyDiff && !planDiff) return true;
+    if (!routingDiff &&
+        !proxyDiff &&
+        !planDiff &&
+        !_pendingLists.contains(before.id)) {
+      return true;
+    }
     final remaining = kReapplyMinGap - DateTime.now().difference(_lastReapply);
     if (remaining > Duration.zero) {
       _deferredPoll?.cancel();
