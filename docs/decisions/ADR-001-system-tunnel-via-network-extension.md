@@ -106,7 +106,8 @@ Android tunnel process: start, stop, reload, probes, logs, a pushed status.
   the service exists to hold; there is no host-owned fd to hand over.
 - **The app writes into the engine directory.** It downloads the geo databases
   there (`shared_dir`), so the Windows installer grants Users modify on
-  `%ProgramData%\<app>\engine`; on Linux the directory is `1777`.
+  `%ProgramData%\<app>\engine`; on Linux the directory is `1777`
+  (`os.ModeSticky` plus `0777` in Go).
 - **Everything else the service keeps is its own.** The saved config (server
   credentials and keys), the logs and the switches live in a sibling
   `service` directory: owned by Administrators with a protected DACL for

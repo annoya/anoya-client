@@ -42,7 +42,7 @@ func listen() (net.Listener, error) {
 }
 
 func runService(files service.Files) error {
-	if err := os.Chmod(files.Dir, 0o1777); err != nil {
+	if err := os.Chmod(files.Dir, 0o777|os.ModeSticky); err != nil {
 		files.Append("engine dir permissions: " + err.Error())
 	}
 	ln, err := listen()
