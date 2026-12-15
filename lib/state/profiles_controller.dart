@@ -278,6 +278,10 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     final profiles = state.profiles.where((p) => p.id != id).toList();
     await ProfileStore.save(profiles);
     await ref.read(favoritesProvider.notifier).forgetProfile(id);
+    if (!wasActive) {
+      state = state.copyWith(profiles: profiles);
+      return;
+    }
     final newActive = profiles.isEmpty ? null : profiles.first;
     state = ProfilesState(
       profiles: profiles,
@@ -287,7 +291,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (profiles.isEmpty) {
       await ref.read(vpnCoreProvider).removeSystemProfile();
       await ref.read(onDemandProvider.notifier).forget();
-    } else if (wasActive) {
+    } else {
       await syncTunnelConfig();
     }
   }

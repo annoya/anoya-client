@@ -20,6 +20,7 @@ import 'package:anoya/state/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
 import 'package:anoya/l10n/l10n.dart';
 
+import 'support/memory_secrets.dart';
 import 'support/ds_finders.dart';
 
 void main() {
@@ -229,6 +230,18 @@ void main() {
         }
       },
     );
+
+    test('removing a different profile keeps the running selection', () async {
+      useMemorySecrets();
+      final (core, ctrl) = harness(VpnStatus.connected);
+      await ctrl.setActive('p2');
+      await ctrl.selectLocation('p2-b');
+      core.calls.clear();
+      await ctrl.removeProfile('p1');
+      expect(ctrl.state.activeId, 'p2');
+      expect(ctrl.state.selectionId, 'p2-b');
+      expect(core.calls, isEmpty);
+    });
 
     test('a poll reapply on a live tunnel is reload-only too', () async {
       final (core, ctrl) = harness(VpnStatus.connected);

@@ -182,6 +182,8 @@ selection after preparing a reload. Location IDs can coincide across profiles.
 Poll comparisons include DNS, the selected routing mode and effective
 provider routing, even when every server is unchanged.
 
+Removing an inactive profile preserves the active profile and location.
+
 ## Invariants
 
 - Adding, refreshing or removing a configuration never touches another
