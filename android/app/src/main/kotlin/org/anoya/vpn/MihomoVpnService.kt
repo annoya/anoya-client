@@ -193,9 +193,20 @@ class MihomoVpnService : VpnService() {
             ?: throw IllegalStateException("no saved tunnel config to start from")
 
     private fun reestablish() {
+        val config: String
+        val fd: Int
         try {
-            val fd = establish()
-            Mobile.reload(fd.toLong(), savedConfig())
+            config = savedConfig()
+            fd = establish()
+        } catch (e: Exception) {
+            log("previous VPN interface retained after failed replacement")
+            TunnelFiles.recordError(this, e.message ?: "re-establish failed")
+            TunnelState.set(TunnelState.CONNECTED)
+            startSilenceWatch()
+            return
+        }
+        try {
+            Mobile.reload(fd.toLong(), config)
             tunFd = fd
             TunnelState.set(TunnelState.CONNECTED)
             log("tunnel re-established on fd $fd")

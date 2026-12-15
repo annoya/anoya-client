@@ -143,6 +143,10 @@ app only sees connecting → disconnected. `fetchLastDisconnectError` is the one
 API that returns the reason; it is empty before macOS 13 / iOS 16, on an
 ordinary stop, and when the extension was killed.
 
+Android reads the saved configuration before replacing the VPN interface.
+If preparation or `establish()` fails, resume monitoring the existing tunnel.
+A successful `establish()` transfers the routes to the new interface.
+
 ## Invariants
 
 - The engine runs inside the extension process. Nothing downloads, extracts or
