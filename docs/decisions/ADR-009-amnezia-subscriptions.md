@@ -123,6 +123,11 @@ build. A key that imported cleanly and then never connected would read as a
 broken app; a refusal naming the reason sends the user to the client that does
 work.
 
+Concurrent requests for the same profile, country and protocol share one
+in-flight issuance and key pair. Each caller applies the reply to its own
+profile snapshot. Completion or failure releases the request so the next
+explicit switch can ask again.
+
 ## Invariants
 
 - The subscription key is a bearer credential: keychain only, never in

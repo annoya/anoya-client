@@ -277,6 +277,30 @@ void main() {
       ], reason: 'the resolvers the server came with, not ours');
     });
 
+    test(
+      'concurrent callers share one key issuance until it completes',
+      () async {
+        final gw = _FakeGateway(configBody: awgConfigAnswer());
+        final results = await Future.wait([
+          for (var i = 0; i < 5; i++)
+            AmneziaSource(
+              withPlace(),
+              gateway: gw,
+            ).resolveSelection('amnezia_de_awg'),
+        ]);
+        expect(gw.configCalls, 1);
+        expect(
+          results.map((p) => p.locations.single.proxy['private-key']).toSet(),
+          hasLength(1),
+        );
+        await AmneziaSource(
+          withPlace(),
+          gateway: gw,
+        ).resolveSelection('amnezia_de_awg');
+        expect(gw.configCalls, 2);
+      },
+    );
+
     test('a server still in date is used as it is', () async {
       final gw = _FakeGateway(configBody: awgConfigAnswer());
       final resolved = await AmneziaSource(

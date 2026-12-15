@@ -98,8 +98,23 @@ final class AmneziaSource {
     if (parts == null) return profile;
     if (!force && _isFresh(selectionId)) return profile;
 
-    final key = await _key();
+    final request = (profile.id, selectionId);
+    final response = await _issuing.putIfAbsent(
+      request,
+      () => _issue(selectionId, parts).whenComplete(() {
+        _issuing.remove(request);
+      }),
+    );
+    return _withServer(selectionId, response);
+  }
 
+  static final _issuing = <(String, String), Future<AmneziaSecondaryConfig>>{};
+
+  Future<AmneziaSecondaryConfig> _issue(
+    String selectionId,
+    ({String country, String protocol}) parts,
+  ) async {
+    final key = await _key();
     final protocol = parts.protocol.isEmpty
         ? _state.serviceProtocol
         : parts.protocol;
@@ -141,6 +156,10 @@ final class AmneziaSource {
       '${parsed.routing == null ? '' : ', routing ${parsed.routing!.mode}, ${parsed.routing!.rules.fold(0, (n, r) => n + r.values.length)} entries'}',
     );
 
+    return parsed;
+  }
+
+  Profile _withServer(String selectionId, AmneziaSecondaryConfig parsed) {
     return profile.copyWith(
       locations: [
         for (final l in profile.locations)
