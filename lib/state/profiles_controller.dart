@@ -859,9 +859,14 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       return;
     }
 
-    final routingDiff =
-        jsonEncode(before.routing?.toJson()) !=
-        jsonEncode(after.routing?.toJson());
+    String policy(Profile p) => jsonEncode([
+      p.dns,
+      p.usesSubscriptionRules,
+      if (!p.usesSubscriptionRules)
+        (p.routing ?? (p.providerRoutingEnabled ? p.providerRouting : null))
+            ?.toJson(),
+    ]);
+    final routingDiff = policy(before) != policy(after);
     final proxyDiff =
         jsonEncode(_proxyOf(before, locId)) !=
         jsonEncode(_proxyOf(after, locId));

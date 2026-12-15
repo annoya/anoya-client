@@ -197,6 +197,39 @@ void main() {
       expect(core.calls, isEmpty);
     });
 
+    test(
+      'DNS and provider policy changes each trigger a live reload',
+      () async {
+        final before = profile('p1', 'nexus');
+        for (final dns in [true, false]) {
+          final (core, ctrl) = harness(VpnStatus.connected);
+          await ctrl.maybeReapply(
+            before,
+            Profile(
+              id: before.id,
+              name: before.name,
+              type: before.type,
+              locations: before.locations,
+              dns: dns ? ['tls://9.9.9.9'] : const [],
+              providerRouting: dns
+                  ? null
+                  : const Routing(
+                      mode: 'full',
+                      rules: [
+                        RoutingRule(
+                          type: 'domain',
+                          values: ['example.org'],
+                          action: 'block',
+                        ),
+                      ],
+                    ),
+            ),
+          );
+          expect(core.calls, ['reload']);
+        }
+      },
+    );
+
     test('a poll reapply on a live tunnel is reload-only too', () async {
       final (core, ctrl) = harness(VpnStatus.connected);
 

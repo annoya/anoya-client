@@ -179,6 +179,9 @@ does not understand, rather than assuming the self-hosted VLESS+Reality shape.
 Scope poll results to the requesting profile. Recheck the active profile and
 selection after preparing a reload. Location IDs can coincide across profiles.
 
+Poll comparisons include DNS, the selected routing mode and effective
+provider routing, even when every server is unchanged.
+
 ## Invariants
 
 - Adding, refreshing or removing a configuration never touches another
