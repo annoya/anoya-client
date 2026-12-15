@@ -104,6 +104,18 @@ func TestStartPersistsThenBringsTheTunnelUp(t *testing.T) {
 	}
 }
 
+func TestDuplicateStartPreservesTheRunningConfiguration(t *testing.T) {
+	s, eng, files := harness(t)
+	for _, config := range []string{"mode: one", "mode: two"} {
+		if _, err := s.Handle("start", map[string]any{"config": config, "log_enabled": config == "mode: one"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if saved, _ := files.LoadConfig(); saved != "mode: one" || !files.LogsEnabled() || eng.sequence() != "start" {
+		t.Fatal("duplicate start changed the saved session")
+	}
+}
+
 func TestAFailedStartIsRecordedAndLeavesNothingHalfUp(t *testing.T) {
 	s, eng, files := harness(t)
 	eng.startErr = errors.New("parse config: bad")

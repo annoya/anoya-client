@@ -164,8 +164,7 @@ func (s *Service) Handle(method string, args map[string]any) (any, error) {
 		if err := checkConfig(config); err != nil {
 			return nil, err
 		}
-		s.persist(config, boolOr("log_enabled", true))
-		return nil, s.start(config)
+		return nil, s.start(config, boolOr("log_enabled", true), true)
 
 	case "stop":
 		s.stop()
@@ -183,11 +182,7 @@ func (s *Service) Handle(method string, args map[string]any) (any, error) {
 		if err := checkConfig(config); err != nil {
 			return nil, err
 		}
-		if err := s.reload(config); err != nil {
-			return nil, err
-		}
-		s.persist(config, boolOr("log_enabled", true))
-		return nil, nil
+		return nil, s.reload(config, boolOr("log_enabled", true))
 
 	case "sync_config":
 		config := str("config")
@@ -197,6 +192,8 @@ func (s *Service) Handle(method string, args map[string]any) (any, error) {
 		if err := checkConfig(config); err != nil {
 			return nil, err
 		}
+		s.runMu.Lock()
+		defer s.runMu.Unlock()
 		s.persist(config, boolOr("log_enabled", true))
 		return nil, nil
 
@@ -288,12 +285,15 @@ func (s *Service) persist(config string, logEnabled bool) {
 	s.files.SetLogsEnabled(logEnabled)
 }
 
-func (s *Service) start(config string) error {
+func (s *Service) start(config string, logEnabled, save bool) error {
 	s.runMu.Lock()
 	defer s.runMu.Unlock()
 	switch s.Status() {
 	case StatusConnecting, StatusConnected:
 		return nil
+	}
+	if save {
+		s.persist(config, logEnabled)
 	}
 	s.setStatus(StatusConnecting)
 	s.eng.SetHomeDir(s.files.Dir)
@@ -334,7 +334,7 @@ func (s *Service) StartSaved() error {
 		return err
 	}
 	s.files.Append("auto-connect: starting the saved config")
-	if err := s.start(config); err != nil {
+	if err := s.start(config, false, false); err != nil {
 		s.noticeStartFailed()
 		return err
 	}
@@ -372,7 +372,7 @@ func (s *Service) stop() {
 	s.files.Append(fmt.Sprintf("tunnel down after %s", up.Round(time.Second)))
 }
 
-func (s *Service) reload(config string) error {
+func (s *Service) reload(config string, logEnabled bool) error {
 	s.runMu.Lock()
 	defer s.runMu.Unlock()
 	if s.Status() != StatusConnected {
@@ -382,6 +382,7 @@ func (s *Service) reload(config string) error {
 		s.files.Append("hot reload failed: " + err.Error())
 		return err
 	}
+	s.persist(config, logEnabled)
 	s.files.Append("hot reload applied")
 	return nil
 }

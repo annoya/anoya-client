@@ -99,7 +99,8 @@ Android tunnel process: start, stop, reload, probes, logs, a pushed status.
 
 - **A second start while one is up or starting is a no-op.** The app and the
   boot-time start can both ask; two engines on one adapter is what neither
-  meant.
+  meant. The no-op covers the saved config and logging preference under the
+  same lock as engine startup.
 - **The service creates the tun itself** (`engine.StartOwnDevice`: Wintun on
   Windows, the kernel tun on Linux). Creating the adapter is the privileged act
   the service exists to hold; there is no host-owned fd to hand over.
