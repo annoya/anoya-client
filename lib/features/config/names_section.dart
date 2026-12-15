@@ -1,15 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/dns_plan.dart';
 import '../../core/ds.dart';
-import '../../core/mihomo_tun_config.dart';
-import '../../core/norm_config.dart';
 import '../../core/profile.dart';
 import '../../core/theme.dart';
 import '../../l10n/l10n.dart';
-import '../../state/profiles_controller.dart';
-import '../../state/providers.dart';
 import '../dns_screen.dart';
 
 class NamesSection extends ConsumerWidget {
@@ -19,22 +14,7 @@ class NamesSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(profilesControllerProvider);
-    final active = state.active?.id == profile.id;
-    final group = active ? state.selectedGroup : null;
-    final members = active ? state.selectedGroupMembers : const <Location>[];
-    final location =
-        (active ? state.selectedLocation : null) ??
-        (profile.locations.isEmpty ? null : profile.locations.first);
-    final shape = location == null
-        ? (outbounds: const <String>{}, carriesUdp: false)
-        : engineShape(location, group: group, members: members);
-    final plan = dnsPlanFor(
-      dns: profile.dns,
-      outbounds: shape.outbounds,
-      carriesUdp: shape.carriesUdp,
-      fallback: ref.watch(routingPrefsProvider.select((p) => p.defaultDns)),
-    );
+    final plan = dnsPlanForProfile(ref, profile);
     final first = plan.resolvers.first;
     final l10n = context.l10n;
     final more = plan.resolvers.length - 1;

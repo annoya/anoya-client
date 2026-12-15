@@ -197,6 +197,35 @@ rules: ['DOMAIN,example.org,DIRECT','IP-CIDR,10.20.0.0/16,A,no-resolve','MATCH,D
       ]);
     });
 
+    test(
+      'a group reached only by DNS gets the same pin in the preview and YAML',
+      () {
+        final p = parseSubscriptionBody('''
+proxies: [{name: A, type: trojan, server: a.example, port: 443, udp: true}]
+proxy-groups: [{name: Exit, type: select, proxies: [A]}]
+dns: {nameserver: ['tls://9.9.9.9#Exit']}
+rules: ['MATCH,A']
+''');
+        final yaml = doc(
+          mihomoTunConfigYaml(
+            p.locations.first,
+            planLocations: p.locations,
+            clashPlan: p.plan,
+            dns: p.dns,
+          ),
+        );
+        expect(yaml['dns']['nameserver'], ['tls://9.9.9.9#g0']);
+        final preview = subscriptionDnsPlan(
+          p.plan!,
+          p.locations,
+          p.dns,
+          'tls://1.1.1.1',
+        );
+        expect(preview.resolvers.single.pin, 'g0');
+        expect(preview.resolvers.single.pinIgnored, isFalse);
+      },
+    );
+
     test('groups and rules reach the engine under positional names', () {
       final d = doc(render());
       final groups = {

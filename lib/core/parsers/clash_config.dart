@@ -342,6 +342,12 @@ ClashPlan? _plan(
   for (final r in rules) {
     reach(r.target);
   }
+  for (final resolver in _dnsServers(doc['dns'])) {
+    final pin = resolver.split('#');
+    if (pin.length == 2 && kept.contains(pin.last)) {
+      reach(ClashPlan.groupRef(pin.last));
+    }
+  }
   return ClashPlan(
     groups: [
       for (final g in groups)

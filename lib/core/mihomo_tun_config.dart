@@ -78,6 +78,7 @@ String mihomoTunConfigYaml(
       ? engineShape(location, group: group, members: members)
       : (outbounds: parts.outbounds, carriesUdp: parts.carriesUdp);
   final plan = dnsPlanFor(
+    aliases: _groupAliases(clashPlan),
     dns: dns,
     outbounds: shape.outbounds,
     carriesUdp: shape.carriesUdp,
@@ -239,6 +240,34 @@ String mihomoTunConfigYaml(
       ],
     },
     carriesUdp: rendered.isNotEmpty && rendered.every((p) => p['udp'] == true),
+  );
+}
+
+Map<String, String> _groupAliases(ClashPlan? plan) => {
+  if (plan != null)
+    for (final (i, g) in plan.groups.indexed) g.name: planGroupName(i),
+};
+
+DnsPlan subscriptionDnsPlan(
+  ClashPlan plan,
+  List<Location> locations,
+  List<String> dns,
+  String fallback,
+) {
+  final parts = _planParts(
+    plan,
+    locations,
+    const {},
+    const {},
+    _Geosite(const {}),
+    lanDirect: false,
+  );
+  return dnsPlanFor(
+    dns: dns,
+    fallback: fallback,
+    outbounds: parts.outbounds,
+    carriesUdp: parts.carriesUdp,
+    aliases: _groupAliases(plan),
   );
 }
 

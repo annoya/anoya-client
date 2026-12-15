@@ -86,6 +86,14 @@ class _ResolverRow extends StatelessWidget {
 DnsPlan dnsPlanForProfile(WidgetRef ref, Profile profile) {
   final state = ref.watch(profilesControllerProvider);
   final fallback = ref.watch(routingPrefsProvider.select((p) => p.defaultDns));
+  if (profile.usesSubscriptionRules) {
+    return subscriptionDnsPlan(
+      profile.plan!,
+      profile.locations,
+      profile.dns,
+      fallback,
+    );
+  }
   final active = state.active?.id == profile.id;
   final group = active ? state.selectedGroup : null;
   final members = active ? state.selectedGroupMembers : const <Location>[];

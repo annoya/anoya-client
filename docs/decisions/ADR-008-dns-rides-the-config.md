@@ -169,6 +169,10 @@ Anything else is dropped with a log line. The list is also deduplicated and
 capped: the engine queries every resolver at once and takes the first answer,
 so length is cost, not redundancy.
 
+In subscription mode a DNS pin reaches its group even when no rule does.
+Translate the provider's group name to the engine's positional name before
+validating the pin, both in the resolver preview and in the tunnel.
+
 ## Invariants
 
 - The `tun` section of the rendered engine config is identical across

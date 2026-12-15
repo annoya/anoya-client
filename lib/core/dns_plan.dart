@@ -100,6 +100,7 @@ class DnsPlan {
 
 DnsPlan dnsPlanFor({
   required List<String> dns,
+  Map<String, String> aliases = const {},
   required Set<String> outbounds,
   required bool carriesUdp,
   String fallback = kFallbackNameserver,
@@ -136,7 +137,8 @@ DnsPlan dnsPlanFor({
   for (final ns in sane) {
     final hash = ns.indexOf('#');
     final address = hash < 0 ? ns : ns.substring(0, hash);
-    final asked = hash < 0 ? '' : ns.substring(hash + 1);
+    final original = hash < 0 ? '' : ns.substring(hash + 1);
+    final asked = aliases[original] ?? original;
     final honoured =
         asked.isEmpty || asked == kDnsRespectRules || outbounds.contains(asked);
     final pin = honoured ? asked : '';
