@@ -96,7 +96,7 @@ final class AmneziaSource {
   }) async {
     final parts = amneziaLocationParts(selectionId);
     if (parts == null) return profile;
-    if (!force && _isFresh(selectionId)) return profile;
+    if (!force && isFresh(selectionId)) return profile;
 
     final request = (profile.id, selectionId);
     final response = await _issuing.putIfAbsent(
@@ -192,7 +192,7 @@ final class AmneziaSource {
     );
   }
 
-  bool _isFresh(String selectionId) {
+  bool isFresh(String selectionId) {
     final current = profile.locations
         .where((l) => l.id == selectionId && !l.isPlaceholder)
         .firstOrNull;

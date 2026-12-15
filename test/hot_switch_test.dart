@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:anoya/core/amnezia/amnezia_account.dart';
 import 'package:anoya/core/corp_domains.dart';
 import 'package:anoya/core/ds.dart';
 import 'package:anoya/core/mihomo_tun_config.dart';
@@ -342,6 +343,51 @@ void main() {
       expect(core.calls, ['sync']);
     });
 
+    test(
+      'one renewal applies before the profile changes and retries a refusal',
+      () async {
+        const selection = 'amnezia_de_awg';
+        final before = Profile(
+          id: 'am',
+          type: ProfileType.amnezia,
+          name: 'Amnezia',
+          locations: [
+            Location(
+              id: selection,
+              label: 'Germany',
+              proxy: {'type': 'wireguard', 'server': 'old.example'},
+            ),
+          ],
+          amnezia: AmneziaState(
+            serviceType: 'premium',
+            serviceProtocol: 'awg',
+            userCountryCode: '',
+            expiries: {
+              selection: DateTime.now().add(const Duration(minutes: 2)),
+            },
+          ),
+        );
+        final core = _RecordingCore(VpnStatus.connected)..failReload = true;
+        final ctrl = _RenewingProfiles([before], false);
+        final container = ProviderContainer(
+          overrides: [
+            vpnCoreProvider.overrideWithValue(core),
+            profilesControllerProvider.overrideWith(() => ctrl),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(profilesControllerProvider);
+        await Future.wait(List.generate(5, (_) => ctrl.syncTunnelConfig()));
+        expect(ctrl.requests, 1);
+        expect(ctrl.state.active, same(before));
+        expect(core.calls, ['reload']);
+        core.failReload = false;
+        await ctrl.syncTunnelConfig();
+        expect(ctrl.state.selectedLocation?.proxy['server'], 'new.example');
+        expect(core.calls, ['reload', 'reload']);
+      },
+    );
+
     test('a routing change on a live Amnezia tunnel keeps the server it '
         'has', () async {
       final core = _RecordingCore(VpnStatus.connected);
@@ -473,6 +519,25 @@ class _FixedProfiles extends ProfilesController {
     activeId: profiles.first.id,
     switching: switching,
   );
+}
+
+class _RenewingProfiles extends _FixedProfiles {
+  _RenewingProfiles(super.profiles, super.switching);
+  int requests = 0;
+  @override
+  Future<Profile> renewSelection(Profile p, String selection) async {
+    requests++;
+    return p.copyWith(
+      locations: [
+        Location(
+          id: selection,
+          label: 'Germany',
+          proxy: {'type': 'wireguard', 'server': 'new.example'},
+        ),
+      ],
+      amnezia: p.amnezia!.copyWith(expiries: const {}),
+    );
+  }
 }
 
 class _QuietOnDemand extends OnDemandController {

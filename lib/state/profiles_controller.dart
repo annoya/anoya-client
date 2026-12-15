@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/api_client.dart';
+import '../core/amnezia/amnezia_source.dart';
 import '../core/amnezia/vpn_key.dart';
 import '../core/amnezia/gateway.dart';
 import '../core/app_error.dart';
@@ -40,6 +41,9 @@ const kTunnelStartGrace = Duration(seconds: 3);
 const kListsWaitForTunnel = Duration(seconds: 30);
 
 class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
+  Timer? _renewalTimer;
+  Future<void>? _renewal;
+  (String, String)? _renewing;
   Timer? _timer;
   DateTime _lastReapply = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -52,6 +56,8 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   ProfilesState build() {
     _timer = Timer.periodic(kConfigPollInterval, (_) => _poll());
     ref.onDispose(() => _timer?.cancel());
+    listenSelf((_, next) => _scheduleRenewal(next));
+    ref.onDispose(() => _renewalTimer?.cancel());
     _watchForSilentFailures();
     _syncOnTunnelInputs();
     _rememberSelection();
@@ -164,6 +170,64 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       selectedLocationId: _firstLocation(p),
     );
     await syncTunnelConfig();
+  }
+
+  void _scheduleRenewal(ProfilesState next) {
+    _renewalTimer?.cancel();
+    final expiry = next.active?.amnezia?.expiries[next.selectionId];
+    if (expiry == null) return;
+    final delay = expiry
+        .subtract(kAmneziaExpiryMargin)
+        .difference(DateTime.now());
+    _renewalTimer = Timer(
+      delay.isNegative ? kReapplyMinGap : delay,
+      syncTunnelConfig,
+    );
+  }
+
+  Future<void> _renewServer(Profile p, String selection) {
+    final key = (p.id, selection);
+    if (_renewing == key) return _renewal!;
+    _renewing = key;
+    final future = _applyRenewal(p, selection);
+    _renewal = future;
+    return future.whenComplete(() {
+      if (_renewal == future) {
+        _renewal = null;
+        _renewing = null;
+        if (ref.mounted) _scheduleRenewal(state);
+      }
+    });
+  }
+
+  @visibleForTesting
+  Future<Profile> renewSelection(Profile p, String selection) =>
+      configSourceFor(p).resolveSelection(selection);
+
+  Future<void> _applyRenewal(Profile p, String selection) async {
+    final core = ref.read(vpnCoreProvider);
+    final resolved = await renewSelection(p, selection);
+    if (!ref.mounted || identical(p, resolved)) return;
+    final config = await buildNormConfig(resolved);
+    if (!ref.mounted ||
+        !identical(state.active, p) ||
+        state.selectionId != selection ||
+        state.switching ||
+        state.preparing) {
+      return;
+    }
+    if (core.status == VpnStatus.connected) {
+      await core.reload(config, selection);
+    } else if (core.status == VpnStatus.disconnected) {
+      await core.syncConfig(config, selection);
+    } else {
+      return;
+    }
+    if (ref.mounted &&
+        identical(state.active, p) &&
+        state.selectionId == selection) {
+      await _replace(resolved);
+    }
   }
 
   Future<Profile> _resolveSelection(
@@ -411,7 +475,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await _replace(merged);
     await RuleListStore.prune(_liveRuleLists());
     if (id == state.activeId) await syncTunnelConfig();
-    return merged;
+    return _byId(id) ?? merged;
   }
 
   Future<void> setRefreshHours(String profileId, int? hours) async {
@@ -724,11 +788,17 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   ]);
 
   Future<void> syncTunnelConfig() async {
-    var p = state.active;
+    final p = state.active;
     final selection = state.selectionId;
     if (p == null || selection == null) return;
     try {
-      p = await _resolveSelection(p, selection);
+      if (p.type == ProfileType.amnezia &&
+          !AmneziaSource(p).isFresh(selection)) {
+        if (!state.switching && !state.preparing) {
+          await _renewServer(p, selection);
+        }
+        return;
+      }
       await ref
           .read(vpnCoreProvider)
           .syncConfig(await buildNormConfig(p), selection);
@@ -739,7 +809,9 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
 
   Future<NormConfig> effectiveConfig(Profile p) async {
     final selection = state.selectionId;
-    final resolved = selection == null
+    final resolved =
+        selection == null ||
+            ref.read(vpnCoreProvider).status == VpnStatus.connected
         ? p
         : await _resolveSelection(p, selection);
     return buildNormConfig(resolved);
@@ -751,7 +823,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (!isDueForRefresh(p)) return;
     try {
       final after = await refreshActive();
-      await maybeReapply(p, after);
+      if (p.type != ProfileType.amnezia) await maybeReapply(p, after);
     } catch (e) {
       Log.e('profile poll failed', '$e');
     }

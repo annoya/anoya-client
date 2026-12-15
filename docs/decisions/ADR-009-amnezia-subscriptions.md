@@ -128,6 +128,11 @@ in-flight issuance and key pair. Each caller applies the reply to its own
 profile snapshot. Completion or failure releases the request so the next
 explicit switch can ask again.
 
+While the app is running, the selected server is renewed five minutes before
+expiry. A live tunnel accepts the new server by hot reload before the app
+replaces the profile. Concurrent syncs share this operation. On failure the
+previous server stays selected and renewal is retried after a minute.
+
 ## Invariants
 
 - The subscription key is a bearer credential: keychain only, never in
