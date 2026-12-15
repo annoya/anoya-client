@@ -184,6 +184,10 @@ provider routing, even when every server is unchanged.
 
 Removing an inactive profile preserves the active profile and location.
 
+Carry a missing live location, or the selected group and its missing members,
+through refresh while connected. The next refresh without that selection
+uses only the newly offered list.
+
 ## Invariants
 
 - Adding, refreshing or removing a configuration never touches another

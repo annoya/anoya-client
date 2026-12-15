@@ -256,6 +256,30 @@ void main() {
       expect(ctrl.state.error, isNotNull);
     });
 
+    test(
+      'the live server survives removal from the feed only while selected',
+      () {
+        final before = profile('p1', 'nexus');
+        final offered = before.copyWith(locations: [before.locations.first]);
+        final selected = before.locations.last;
+        final live = ProfilesController.mergeRefreshed(
+          before,
+          offered,
+          liveSelection: selected.id,
+        );
+        final next = ProfilesState(
+          profiles: [live],
+          activeId: live.id,
+          selectedLocationId: selected.id,
+        );
+        expect(next.selectedLocation, same(selected));
+        expect(
+          ProfilesController.mergeRefreshed(live, offered).locations,
+          offered.locations,
+        );
+      },
+    );
+
     test('a poll reapply on a live tunnel is reload-only too', () async {
       final (core, ctrl) = harness(VpnStatus.connected);
 

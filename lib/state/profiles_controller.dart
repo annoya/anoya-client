@@ -439,17 +439,32 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   }
 
   @visibleForTesting
-  static Profile mergeRefreshed(Profile current, Profile updated) {
+  static Profile mergeRefreshed(
+    Profile current,
+    Profile updated, {
+    String? liveSelection,
+  }) {
+    final missingGroup =
+        liveSelection != null &&
+            updated.groups.every((g) => g.id != liveSelection)
+        ? current.groups.where((g) => g.id == liveSelection).firstOrNull
+        : null;
+    final keep = {liveSelection, ...?missingGroup?.members};
+    final available = {for (final l in updated.locations) l.id};
     return current
         .withBundle(
-          locations: updated.locations,
+          locations: [
+            ...updated.locations,
+            for (final l in current.locations)
+              if (keep.contains(l.id) && !available.contains(l.id)) l,
+          ],
           account: updated.account,
           routing: updated.routing,
           dns: updated.dns,
           deviceLimitActive: updated.deviceLimitActive,
           deviceLimitReached: updated.deviceLimitReached,
           unsupportedServers: updated.unsupportedServers,
-          groups: updated.groups,
+          groups: [...updated.groups, ?missingGroup],
           plan: updated.plan,
           providerRouting: updated.providerRouting,
           providerRoutingSkipped: updated.providerRoutingSkipped,
@@ -479,7 +494,16 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (current.type == ProfileType.amnezia && !identical(current, p)) {
       return current;
     }
-    final merged = mergeRefreshed(current, updated);
+    final live =
+        id == state.activeId &&
+        ref.read(vpnCoreProvider).status == VpnStatus.connected;
+    final selection = live && !current.usesSubscriptionRules
+        ? state.selectionId
+        : null;
+    final merged = mergeRefreshed(current, updated, liveSelection: selection);
+    if (selection != null && state.selectedLocationId != selection) {
+      state = state.copyWith(selectedLocationId: selection);
+    }
     await _replace(merged);
     await RuleListStore.prune(_liveRuleLists());
     if (id == state.activeId) await syncTunnelConfig();
