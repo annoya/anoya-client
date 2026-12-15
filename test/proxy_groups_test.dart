@@ -316,20 +316,13 @@ proxy-groups:
       );
     });
 
-    test('a chain has nothing to measure, so it gets no probe', () {
-      final doc = render(
-        const ProxyGroup(
-          name: 'g',
-          type: 'relay',
-          members: ['a', 'b'],
-          testUrl: 'https://cp.cloudflare.com/generate_204',
-          intervalSeconds: 300,
+    test('a stored relay cannot reach the engine', () {
+      expect(
+        () => render(
+          const ProxyGroup(name: 'g', type: 'relay', members: ['a', 'b']),
         ),
+        throwsStateError,
       );
-      final g = (doc['proxy-groups'] as YamlList).first;
-      expect(g['type'], 'relay');
-      expect(g['url'], isNull);
-      expect(g['interval'], isNull);
     });
   });
 

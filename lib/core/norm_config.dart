@@ -121,7 +121,7 @@ class ProxyGroup {
 
   final String strategy;
 
-  static const types = ['url-test', 'fallback', 'load-balance', 'relay'];
+  static const types = ['url-test', 'fallback', 'load-balance'];
   static const strategies = [
     'round-robin',
     'consistent-hashing',
@@ -139,7 +139,6 @@ class ProxyGroup {
     'url-test' => L10n.current.proxyGroupUrlTest(memberCount),
     'fallback' => L10n.current.proxyGroupFallback(memberCount),
     'load-balance' => L10n.current.proxyGroupLoadBalance(memberCount),
-    'relay' => L10n.current.proxyGroupRelay(memberCount),
     _ => L10n.current.commonServersCount(memberCount),
   };
 

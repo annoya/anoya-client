@@ -59,6 +59,9 @@ Resolve `use` and provider wildcards against the fetched lists before saving
 both group models. Scope list member IDs by provider. An explicit catch-all
 whose exit disappeared blocks traffic instead of inheriting the implicit DIRECT.
 
+mihomo v1.19.33 rejects `relay`. Exclude it from selectable groups and
+map references to the unsupported chain to REJECT, including nested references.
+
 ## Invariants
 
 - Only reached groups render, loops are cut, unusable rules are counted —

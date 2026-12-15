@@ -449,22 +449,24 @@ String _nestedPayload(
     );
 
 List<String> _emitGroup(ProxyGroup group, String name, List<String> members) {
+  if (!ProxyGroup.types.contains(group.type)) {
+    throw StateError('Unsupported proxy group type');
+  }
   final out = <String>['  - name: $name', '    type: ${group.type}'];
   if (group.type == 'load-balance' && group.strategy.isNotEmpty) {
     out.add('    strategy: ${group.strategy}');
   }
-  if (group.type != 'relay') {
-    final url = Uri.tryParse(group.testUrl);
-    final safe = url != null && url.scheme == 'https' && url.host.isNotEmpty
-        ? group.testUrl
-        : kDefaultGroupTestUrl;
-    out.add('    url: ${yamlScalar(safe)}');
-    final asked = Duration(seconds: group.intervalSeconds);
-    final interval = asked < kMinGroupInterval ? kMinGroupInterval : asked;
-    out.add('    interval: ${interval.inSeconds}');
-    if (group.type == 'url-test' && group.tolerance > 0) {
-      out.add('    tolerance: ${group.tolerance}');
-    }
+
+  final url = Uri.tryParse(group.testUrl);
+  final safe = url != null && url.scheme == 'https' && url.host.isNotEmpty
+      ? group.testUrl
+      : kDefaultGroupTestUrl;
+  out.add('    url: ${yamlScalar(safe)}');
+  final asked = Duration(seconds: group.intervalSeconds);
+  final interval = asked < kMinGroupInterval ? kMinGroupInterval : asked;
+  out.add('    interval: ${interval.inSeconds}');
+  if (group.type == 'url-test' && group.tolerance > 0) {
+    out.add('    tolerance: ${group.tolerance}');
   }
   out.add('    proxies: [${members.join(', ')}]');
   return out;

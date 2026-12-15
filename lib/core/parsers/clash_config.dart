@@ -197,6 +197,11 @@ ClashPlan? _plan(
     if (type == 'reject') specials['${p['name']}'] = ClashPlan.block;
   }
 
+  for (final g in (doc['proxy-groups'] as List? ?? const [])) {
+    if (g is Map && '${g['type']}'.toLowerCase() == 'relay') {
+      specials['${g['name']}'.trim()] = ClashPlan.block;
+    }
+  }
   final raw = <Map<String, dynamic>>[
     for (final g in (doc['proxy-groups'] as List? ?? const []))
       if (_deepConvert(g) case final Map<String, dynamic> m

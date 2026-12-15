@@ -25,13 +25,7 @@ class PlanGroup {
 
   final String strategy;
 
-  static const types = [
-    'select',
-    'url-test',
-    'fallback',
-    'load-balance',
-    'relay',
-  ];
+  static const types = ['select', 'url-test', 'fallback', 'load-balance'];
 
   bool get isSelect => type == 'select';
 

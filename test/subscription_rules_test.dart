@@ -128,6 +128,20 @@ rules:
       expect(p.catchAll, isNot(ClashPlan.direct));
     });
 
+    test('an unsupported relay cannot turn MATCH into DIRECT', () {
+      final parsed = parseSubscriptionBody('''
+proxies: [{name: A, type: trojan, server: a.example, port: 443}]
+proxy-groups: [{name: Chain, type: relay, proxies: [A]}]
+rules: ['DOMAIN,example.org,Chain', 'MATCH,Chain']
+''');
+      expect(parsed.groups, isEmpty);
+      expect(parsed.plan!.groups, isEmpty);
+      expect(parsed.plan!.rules.map((r) => r.target), [
+        ClashPlan.block,
+        ClashPlan.block,
+      ]);
+    });
+
     test('a body without rules has no modes', () {
       expect(
         parseSubscriptionBody('''
