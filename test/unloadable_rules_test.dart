@@ -65,7 +65,7 @@ void main() {
           rules: [
             RoutingRule(
               type: 'geosite',
-              values: ['youtube', 'elsewhere'],
+              values: ['youtube', '!youtube', '!youtube@cn', 'elsewhere'],
               action: 'proxy',
             ),
             RoutingRule(
@@ -90,7 +90,7 @@ void main() {
 
       final geosite = config.routing!.rules.where((r) => r.type == 'geosite');
       expect(geosite.map((r) => r.values), [
-        ['youtube'],
+        ['youtube', '!youtube', '!youtube@cn'],
       ]);
     },
   );

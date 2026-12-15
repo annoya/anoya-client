@@ -1,6 +1,7 @@
 import 'clash_plan.dart';
 import 'corp_domains.dart';
 import 'geo_store.dart';
+import 'geosite_lists.dart';
 import 'geosite_index.dart';
 import 'log.dart';
 import 'norm_config.dart';
@@ -101,7 +102,7 @@ Future<Set<String>?> _geositeCategories() async {
 }
 
 bool _inGeosite(Set<String> known, String value) =>
-    known.contains(value.split('@').first.toLowerCase());
+    known.contains(GeositeLists.baseName(value).split('@').first.toLowerCase());
 
 Future<NormConfig> _subscriptionRulesConfig(Profile p) async {
   final plan = p.plan!;

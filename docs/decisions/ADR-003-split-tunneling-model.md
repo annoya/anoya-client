@@ -129,6 +129,9 @@ condition targeting REJECT. Mihomo skips the first rule only when the
 chosen outbound cannot carry the datagram. This also protects split rules
 before a DIRECT default and groups whose selected member changes at runtime.
 
+Check GEOSITE availability against the base category, preserving negation and
+attribute filters for the rule compiler.
+
 ## Invariants
 
 - Precedence is fixed: server-managed policy, else the subscription's own
