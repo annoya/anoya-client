@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 import 'package:anoya/core/app_error.dart';
+import 'package:anoya/core/clash_plan.dart';
 import 'package:anoya/core/config_source.dart';
 import 'package:anoya/core/log.dart';
 import 'package:anoya/core/norm_config.dart';
@@ -609,6 +610,42 @@ proxies:
   });
 
   group('clash proxy-providers', () {
+    test(
+      'use scopes identical names, include-all spans lists and inline servers',
+      () async {
+        final parsed = await parseSubscriptionBodyInBackground('''
+proxies: [{name: NL, type: trojan, server: nl.example, port: 443}]
+proxy-providers:
+  one: {type: http, url: https://one.example/list}
+  two: {type: http, url: https://two.example/list}
+proxy-groups:
+  - {name: All, type: url-test, include-all: true}
+  - {name: Exit, type: fallback, use: [two]}
+rules:
+  - DOMAIN,example.org,All
+  - MATCH,Exit
+''', source: 'sub.example');
+        final merged = await withProxyProviders(
+          parsed,
+          client: MockClient(
+            (req) async => http.Response(
+              'proxies: [{name: NL, type: trojan, server: ${req.url.host}, port: 443}]',
+              200,
+            ),
+          ),
+        );
+        final ids = merged.locations.map((l) => l.id).toList();
+        expect(ids.toSet(), hasLength(3));
+        expect(merged.plan!.group('Exit')!.members, [ids.last]);
+        expect(merged.plan!.group('All')!.members, ids);
+        expect(merged.groups.last.members, [ids.last]);
+        final failed = await withProxyProviders(
+          parsed,
+          client: MockClient((_) async => http.Response('', 503)),
+        );
+        expect(failed.plan!.catchAll, ClashPlan.block);
+      },
+    );
     test(
       'a document that only points at its servers is still a subscription',
       () {

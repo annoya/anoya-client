@@ -316,7 +316,7 @@ _PlanParts _planParts(
     final chosen = g.isSelect ? effectiveMember(g, choices) : null;
     final ordered = [?chosen, ...g.members.where((m) => m != chosen)];
     final names = [for (final m in ordered) ?nameOf(m)];
-    final members = names.isEmpty ? const ['DIRECT'] : names;
+    final members = names.isEmpty ? const ['REJECT'] : names;
     final name = planGroupName(i);
     if (g.isSelect) {
       groups.addAll([

@@ -51,6 +51,7 @@ ParsedSubscription? parseClashProxies(String body) {
     return ParsedSubscription(
       locations: out,
       unsupported: unsupported,
+      clashDocument: providers.isEmpty ? null : doc,
       providers: providers,
       groups: groups,
       plan: _plan(doc, out),
@@ -63,7 +64,59 @@ ParsedSubscription? parseClashProxies(String body) {
   }
 }
 
-List<ProxyGroup> _proxyGroups(Object? node, List<Location> locations) {
+ParsedSubscription expandClashProviders(
+  ParsedSubscription parsed,
+  Map<String, List<Location>> fetched,
+  Map<String, int> unsupported,
+) {
+  final doc = parsed.clashDocument;
+  final providers = {
+    for (final entry in fetched.entries)
+      entry.key: [
+        for (final l in entry.value)
+          Location(
+            id: 'sub_${shortDigest('${entry.key}:${l.id}')}',
+            label: l.label,
+            proxy: l.proxy,
+            countryCode: l.countryCode,
+            description: l.description,
+          ),
+      ],
+  };
+  return ParsedSubscription(
+    locations: [...parsed.locations, ...providers.values.expand((l) => l)],
+    unsupported: unsupported,
+    groups: doc == null
+        ? parsed.groups
+        : _proxyGroups(doc['proxy-groups'], parsed.locations, providers),
+    plan: doc == null ? parsed.plan : _plan(doc, parsed.locations, providers),
+    dns: parsed.dns,
+    format: parsed.format,
+  );
+}
+
+Iterable<Location> _included(
+  Map g,
+  List<Location> locations,
+  Map<String, List<Location>> providers,
+) sync* {
+  if (g['include-all'] == true || g['include-all-proxies'] == true) {
+    yield* locations;
+  }
+  if (g['include-all'] == true || g['include-all-providers'] == true) {
+    yield* providers.values.expand((l) => l);
+  } else if (g['use'] case final List names) {
+    for (final name in names) {
+      yield* providers['$name'] ?? const <Location>[];
+    }
+  }
+}
+
+List<ProxyGroup> _proxyGroups(
+  Object? node,
+  List<Location> locations, [
+  Map<String, List<Location>> providers = const {},
+]) {
   if (node is! List) return const [];
   final byName = {for (final l in locations) l.label: l.id};
   final out = <ProxyGroup>[];
@@ -73,10 +126,6 @@ List<ProxyGroup> _proxyGroups(Object? node, List<Location> locations) {
     final type = '${g['type'] ?? ''}'.toLowerCase();
     if (!ProxyGroup.types.contains(type)) continue;
 
-    final all =
-        g['include-all'] == true ||
-        g['include-all-proxies'] == true ||
-        g['include-all-providers'] == true;
     final named = (g['proxies'] as List? ?? const []).map((e) => '$e').toList();
 
     final List<RegExp>? keep, drop;
@@ -90,12 +139,14 @@ List<ProxyGroup> _proxyGroups(Object? node, List<Location> locations) {
       );
       continue;
     }
-    final byId = {for (final l in locations) l.id: l};
+    final byId = {
+      for (final l in locations.followedBy(providers.values.expand((l) => l)))
+        l.id: l,
+    };
     final picked = <String>[
       for (final n in named) ?byName[n],
-      if (all)
-        for (final l in locations)
-          if (keep == null || keep.any((r) => r.hasMatch(l.label))) l.id,
+      for (final l in _included(g, locations, providers))
+        if (keep == null || keep.any((r) => r.hasMatch(l.label))) l.id,
     ];
     final members = <String>[];
     for (final id in picked) {
@@ -122,11 +173,18 @@ List<ProxyGroup> _proxyGroups(Object? node, List<Location> locations) {
   return out;
 }
 
-ClashPlan? _plan(Map doc, List<Location> locations) {
+ClashPlan? _plan(
+  Map doc,
+  List<Location> locations, [
+  Map<String, List<Location>> providers = const {},
+]) {
   final rawRules = doc['rules'];
   if (rawRules is! List || rawRules.isEmpty) return null;
   final byLabel = {for (final l in locations) l.label: l.id};
-  final byId = {for (final l in locations) l.id: l};
+  final byId = {
+    for (final l in locations.followedBy(providers.values.expand((l) => l)))
+      l.id: l,
+  };
   final specials = <String, String>{
     'DIRECT': ClashPlan.direct,
     'REJECT': ClashPlan.block,
@@ -183,10 +241,8 @@ ClashPlan? _plan(Map doc, List<Location> locations) {
     for (final e in (g['proxies'] as List? ?? const [])) {
       add(ref('$e'));
     }
-    if (g['include-all'] == true || g['include-all-proxies'] == true) {
-      for (final l in locations) {
-        if (keep == null || keep.any((r) => r.hasMatch(l.label))) add(l.id);
-      }
+    for (final l in _included(g, locations, providers)) {
+      if (keep == null || keep.any((r) => r.hasMatch(l.label))) add(l.id);
     }
     final type = '${g['type']}'.toLowerCase();
     groups.add(
@@ -227,6 +283,12 @@ ClashPlan? _plan(Map doc, List<Location> locations) {
         rule.lists.every((l) => lists.containsKey(l) || inline.containsKey(l));
     if (!usable) {
       skipped++;
+      if (rule != null && rule.isCatchAll) {
+        rules.add(
+          const PlanRule(type: 'MATCH', payload: '', target: ClashPlan.block),
+        );
+        break;
+      }
       continue;
     }
     rules.add(
@@ -253,7 +315,7 @@ ClashPlan? _plan(Map doc, List<Location> locations) {
   }
 
   final dialers = <String, String>{
-    for (final l in locations)
+    for (final l in byId.values)
       if (ref('${l.proxy['dialer-proxy'] ?? ''}') case final String via
           when (ClashPlan.groupNameOf(via) == null ||
                   kept.contains(ClashPlan.groupNameOf(via))) &&
@@ -261,7 +323,9 @@ ClashPlan? _plan(Map doc, List<Location> locations) {
         l.id: via,
   };
   final reached = <String>{};
+  final visited = <String>{};
   void reach(String ref) {
+    if (!visited.add(ref)) return;
     final dialer = dialers[ref];
     if (dialer != null) reach(dialer);
     final name = ClashPlan.groupNameOf(ref);

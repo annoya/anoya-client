@@ -20,6 +20,7 @@ class ParsedSubscription {
   const ParsedSubscription({
     required this.locations,
     this.unsupported = const {},
+    this.clashDocument,
     this.providers = const [],
     this.groups = const [],
     this.plan,
@@ -31,6 +32,8 @@ class ParsedSubscription {
   final List<Location> locations;
 
   final Map<String, int> unsupported;
+
+  final Map? clashDocument;
 
   final List<ProxyProvider> providers;
 

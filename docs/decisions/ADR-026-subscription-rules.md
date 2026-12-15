@@ -55,6 +55,10 @@ that are often slow or blocked in Russia without a VPN.
 - Profiles from before keep subscription rules only if their lists switch was
   on, or if their rules need no lists.
 
+Resolve `use` and provider wildcards against the fetched lists before saving
+both group models. Scope list member IDs by provider. An explicit catch-all
+whose exit disappeared blocks traffic instead of inheriting the implicit DIRECT.
+
 ## Invariants
 
 - Only reached groups render, loops are cut, unusable rules are counted —

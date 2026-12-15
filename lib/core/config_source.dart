@@ -7,6 +7,8 @@ import 'log.dart';
 import 'profile.dart';
 import 'profile_store.dart';
 import 'rule_list_store.dart';
+import 'norm_config.dart';
+import 'parsers/clash_config.dart';
 import 'parsers/subscription.dart';
 import 'subscription_fetch.dart';
 
@@ -138,7 +140,7 @@ Future<ParsedSubscription> withProxyProviders(
   ParsedSubscription parsed, {
   http.Client? client,
 }) async {
-  final locations = [...parsed.locations];
+  final lists = <String, List<Location>>{};
   final unsupported = {...parsed.unsupported};
   for (final provider in parsed.providers) {
     final fetched = await fetchProxyProvider(provider, client: client);
@@ -150,19 +152,12 @@ Future<ParsedSubscription> withProxyProviders(
       );
       continue;
     }
-    locations.addAll(fetched.locations);
+    lists[provider.name] = fetched.locations;
     fetched.unsupported.forEach(
       (k, v) => unsupported.update(k, (n) => n + v, ifAbsent: () => v),
     );
   }
-  return ParsedSubscription(
-    locations: locations,
-    unsupported: unsupported,
-    groups: parsed.groups,
-    plan: parsed.plan,
-    dns: parsed.dns,
-    format: parsed.format,
-  );
+  return expandClashProviders(parsed, lists, unsupported);
 }
 
 final class LinkSource extends ConfigSource {
