@@ -37,6 +37,7 @@ class NetworkExtensionCore implements VpnCore {
 
   late final Stream<VpnStatus> _statusStream;
   NormConfig? _config;
+  int _startRun = 0;
   VpnStatus _status = VpnStatus.disconnected;
 
   @override
@@ -54,7 +55,9 @@ class NetworkExtensionCore implements VpnCore {
   Future<void> connect(String locationId) async {
     final config = _config;
     if (config == null) throw StateError('no config loaded');
+    final run = ++_startRun;
     final rendered = await _render(config, locationId);
+    if (run != _startRun) return;
     if (rendered == null) throw StateError('unknown location $locationId');
     final yaml = rendered['config']!;
     final routing = config.routing;
@@ -90,6 +93,7 @@ class NetworkExtensionCore implements VpnCore {
 
   @override
   Future<void> disconnect() async {
+    _startRun++;
     try {
       final failure = await _control.invoke<String>('stop');
       if (failure != null && failure.isNotEmpty) Log.e('NE stop', failure);

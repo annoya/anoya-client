@@ -36,6 +36,7 @@ void main() {
     tmp = Directory.systemTemp.createTempSync('vpn-connect');
     key = Completer<String?>();
     _QuietOnDemand.connectedCalls = 0;
+    _QuietOnDemand.pauseGate = null;
     messenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => tmp.path,
@@ -97,6 +98,50 @@ void main() {
     ),
   );
 
+  final link = Profile(
+    id: 'p-link',
+    type: ProfileType.link,
+    name: 'link',
+    locations: [
+      Location(
+        id: 'l1',
+        label: 'Germany',
+        proxy: const {'type': 'vless', 'server': '1.1.1.1', 'port': 443},
+      ),
+    ],
+  );
+
+  test('cancelling during load never starts the tunnel', () async {
+    seed(link);
+    final gate = Completer<void>();
+    final core = _FakeCore()..loadGate = gate;
+    final c = await boot(core);
+    final ctrl = c.read(profilesControllerProvider.notifier);
+    final attempt = ctrl.connect();
+    await core.loading.future;
+    await ctrl.disconnect();
+    gate.complete();
+    await attempt;
+    expect(core.connects, 0);
+    expect(core.disconnects, 0);
+    expect(c.read(profilesControllerProvider).preparing, isFalse);
+  });
+
+  test('a slow on-demand save cannot delay stop past a new start', () async {
+    seed(link);
+    final core = _FakeCore();
+    final c = await boot(core);
+    final ctrl = c.read(profilesControllerProvider.notifier);
+    final gate = Completer<void>();
+    _QuietOnDemand.pauseGate = gate;
+    final stopping = ctrl.disconnect();
+    final stopsBeforeSave = core.disconnects;
+    gate.complete();
+    await stopping;
+    expect(stopsBeforeSave, 1);
+    expect(core.disconnects, 1);
+  });
+
   test('a server still being issued already reads as connecting', () async {
     seed(amnezia);
     final core = _FakeCore();
@@ -146,20 +191,7 @@ void main() {
   });
 
   test('cancelling once the tunnel is asked for stops it for good', () async {
-    seed(
-      Profile(
-        id: 'p-link',
-        type: ProfileType.link,
-        name: 'link',
-        locations: [
-          Location(
-            id: 'l1',
-            label: 'Germany',
-            proxy: const {'type': 'vless', 'server': '1.1.1.1', 'port': 443},
-          ),
-        ],
-      ),
-    );
+    seed(link);
     final core = _FakeCore();
     final c = await boot(core);
     final ctrl = c.read(profilesControllerProvider.notifier);
@@ -205,20 +237,7 @@ void main() {
   });
 
   test('the hand-off to the tunnel does not blink back to idle', () async {
-    seed(
-      Profile(
-        id: 'p-link',
-        type: ProfileType.link,
-        name: 'link',
-        locations: [
-          Location(
-            id: 'l1',
-            label: 'Germany',
-            proxy: const {'type': 'vless', 'server': '1.1.1.1', 'port': 443},
-          ),
-        ],
-      ),
-    );
+    seed(link);
     final core = _FakeCore(answerLate: true);
     final c = await boot(core);
     final seen = <VpnStatus>[];
@@ -243,6 +262,8 @@ class _FakeCore extends VpnCore {
   final bool answerLate;
   final _status = StreamController<VpnStatus>.broadcast();
   VpnStatus _current = VpnStatus.disconnected;
+  final loading = Completer<void>();
+  Completer<void>? loadGate;
   int connects = 0;
   int disconnects = 0;
 
@@ -261,7 +282,10 @@ class _FakeCore extends VpnCore {
   Future<String> lastDisconnectError() async => '';
 
   @override
-  Future<void> load(NormConfig config) async {}
+  Future<void> load(NormConfig config) async {
+    if (!loading.isCompleted) loading.complete();
+    await loadGate?.future;
+  }
 
   @override
   Future<void> connect(String locationId) async {
@@ -290,6 +314,10 @@ class _FakeCore extends VpnCore {
 
 class _QuietOnDemand extends OnDemandController {
   static int connectedCalls = 0;
+  static Completer<void>? pauseGate;
+
+  @override
+  Future<void> pause() async => await pauseGate?.future;
 
   @override
   OnDemandPrefs build() => const OnDemandPrefs();

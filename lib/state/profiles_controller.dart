@@ -380,21 +380,30 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await _applySelection(undo: before, reissue: true);
   }
 
+  int _switchRun = 0;
+
   Future<void> _applySelection({
     ProfilesState? undo,
     bool reissue = false,
   }) async {
+    final run = ++_switchRun;
     final core = ref.read(vpnCoreProvider);
     var p = state.active;
     final selection = state.selectionId;
     if (p == null || selection == null) return;
     final attempted = (state.activeId, state.selectedLocationId);
 
+    bool current() =>
+        ref.mounted &&
+        run == _switchRun &&
+        (state.activeId, state.selectedLocationId) == attempted;
+
     final original = p;
     state = state.copyWith(switching: true);
     try {
       p = await renewSelection(p, selection, force: reissue);
     } catch (e) {
+      if (!current()) return;
       Log.e('issuing the selected server failed', '$e');
       state = state.copyWith(
         switching: false,
@@ -408,27 +417,25 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       await _undoSelection(undo, attempted, profile: true);
       return;
     }
-    if (!ref.mounted ||
-        (state.activeId, state.selectedLocationId) != attempted) {
-      return;
-    }
+    if (!current()) return;
     if (core.status != VpnStatus.connected) {
       if (!identical(original, p)) await _replace(p);
+      if (!current()) return;
       state = state.copyWith(switching: false);
       await syncTunnelConfig();
       return;
     }
     try {
       final config = await buildNormConfig(p);
-      if (!ref.mounted ||
-          (state.activeId, state.selectedLocationId) != attempted) {
-        return;
-      }
+      if (!current()) return;
       await core.reload(config, selection);
+      if (!current()) return;
       await _saveIssued(original, p, selection);
+      if (!current()) return;
       _deferredPoll?.cancel();
       state = state.copyWith(switching: false);
     } catch (e) {
+      if (!current()) return;
       Log.e('hot switch failed', '$e');
       state = state.copyWith(
         switching: false,
@@ -516,7 +523,16 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
         .copyWith(subscriptionUrl: updated.subscriptionUrl);
   }
 
-  Future<Profile> refreshProfile(String id) async {
+  final _refreshes = <String, Future<Profile>>{};
+
+  Future<Profile> refreshProfile(String id) => _refreshes.putIfAbsent(
+    id,
+    () => _refreshProfile(id).whenComplete(() {
+      _refreshes.remove(id);
+    }),
+  );
+
+  Future<Profile> _refreshProfile(String id) async {
     await ready;
     final p = _byId(id);
     if (p == null) throw StateError('unknown profile $id');
@@ -735,10 +751,12 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
 
   Future<void> _connect() async {
     final run = ++_connectRun;
+    bool cancelled() => !ref.mounted || run != _connectRun;
     _tunnelRequested = false;
     _stopExpected = false;
     state = state.copyWith(error: null, preparing: true);
     await ready;
+    if (cancelled()) return;
     final core = ref.read(vpnCoreProvider);
     try {
       var p = state.active;
@@ -753,6 +771,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       }
       if (configSourceFor(p).refreshBeforeConnect) {
         p = await refreshActive();
+        if (cancelled() || state.active?.id != p.id) return;
       }
       if (p.account != null && !p.account!.canConnect) {
         state = state.copyWith(error: describeAccountStatus(p.account!.status));
@@ -768,27 +787,35 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
         );
         return;
       }
+      final profileId = p.id;
+      bool stale() =>
+          cancelled() ||
+          state.active?.id != profileId ||
+          state.selectionId != selection;
       p = await _resolveSelection(p, selection);
+      if (stale()) return;
       final config = await buildNormConfig(p);
-      if (run != _connectRun) return;
-      _tunnelRequested = true;
+      if (stale()) return;
       await core.load(config);
+      if (stale()) return;
+      _tunnelRequested = true;
       await core.connect(selection);
+      if (cancelled()) return;
       await _tunnelTakesOver(core);
-      if (run != _connectRun) return;
+      if (cancelled()) return;
       _lastReapply = DateTime.now();
       _deferredPoll?.cancel();
       await ref.read(onDemandProvider.notifier).onConnected();
       if (p.usesSubscriptionRules) unawaited(_completeLists(p.id, core));
     } catch (e) {
-      if (run != _connectRun) return;
+      if (cancelled()) return;
       Log.e('connect failed', '$e');
       state = state.copyWith(
         preparing: false,
         error: describeError(e, subject: state.selectedLocation?.label),
       );
     } finally {
-      if (run == _connectRun && state.preparing) {
+      if (!cancelled() && state.preparing) {
         state = state.copyWith(
           preparing: false,
           error: state.error,
@@ -823,8 +850,10 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       Log.i('connect cancelled after the tunnel was asked to start');
     }
     _stopExpected = true;
-    await ref.read(onDemandProvider.notifier).pause();
-    await ref.read(vpnCoreProvider).disconnect();
+    await Future.wait([
+      ref.read(onDemandProvider.notifier).pause(),
+      ref.read(vpnCoreProvider).disconnect(),
+    ]);
   }
 
   void _watchForSilentFailures() {

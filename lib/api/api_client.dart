@@ -113,6 +113,7 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path');
     Log.i('$method $uri${auth ? ' (auth)' : ''}');
 
+    final client = http.Client();
     http.Response res;
     try {
       final headers = <String, String>{
@@ -120,9 +121,9 @@ class ApiClient {
         if (auth && token != null) 'Authorization': 'Bearer $token',
       };
       if (method == 'GET') {
-        res = await http.get(uri, headers: headers).timeout(kHttpTimeout);
+        res = await client.get(uri, headers: headers).timeout(kHttpTimeout);
       } else {
-        res = await http
+        res = await client
             .post(uri, headers: headers, body: jsonEncode(body))
             .timeout(kHttpTimeout);
       }
@@ -138,6 +139,8 @@ class ApiClient {
     } catch (e, st) {
       Log.e('request to $uri failed', e, st);
       throw ApiException(0, 'request', L10n.current.errorApiRequest(baseUrl));
+    } finally {
+      client.close();
     }
 
     Log.i('$method $path -> ${res.statusCode} (${res.body.length} bytes)');

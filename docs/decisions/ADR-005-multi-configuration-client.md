@@ -176,6 +176,11 @@ Clash rendering.
 **The engine config renderer is generic** over proxy types and rejects what it
 does not understand, rather than assuming the self-hosted VLESS+Reality shape.
 
+Concurrent refreshes of one profile share the fetch and its application.
+Different profiles refresh independently. A failed refresh can be retried
+immediately. A management API timeout closes the request client so a stalled
+response cannot keep its socket alive.
+
 Scope poll results to the requesting profile. Recheck the active profile and
 selection after preparing a reload. Location IDs can coincide across profiles.
 

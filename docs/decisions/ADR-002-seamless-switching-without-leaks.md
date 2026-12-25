@@ -121,6 +121,10 @@ off the stack answers echo requests itself.
 **Errors never disconnect.** The tunnel keeps running on the previous config and
 the user gets a dialog.
 
+Only the latest selection attempt may report failure, roll back the selection
+or finish the switch. Comparing location IDs alone misses a second attempt
+at the same location.
+
 A refused routing or group choice restores the previous profile in memory
 and in profile storage, just like a refused location switch.
 

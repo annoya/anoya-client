@@ -10,31 +10,46 @@ import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/state/launch_action.dart';
 
 void main() {
+  NormConfig config() {
+    return NormConfig(
+      version: 1,
+      account: Account(displayName: 'SwagaVPN', status: 'active'),
+      name: 'SwagaVPN',
+      locations: [
+        Location(
+          id: 'fi',
+          label: 'FL [VLESS - tcp]',
+          proxy: const {
+            'type': 'vless',
+            'server': 'fi.example.net',
+            'port': 443,
+            'uuid': 'secret-uuid',
+          },
+        ),
+      ],
+    );
+  }
+
+  test('stop during rendering cannot be followed by a late start', () async {
+    final transport = _Recording();
+    final core = NetworkExtensionCore(transport: transport);
+    addTearDown(() => NetworkExtensionCore(transport: ChannelTransport()));
+    await core.load(config());
+    final start = core.connect('fi');
+    await core.disconnect();
+    await start;
+    expect(transport.commands, ['stop']);
+    await core.connect('fi');
+    expect(transport.commands, ['stop', 'start']);
+  });
+
   test(
     'the tunnel learns what to say about this server, never its address',
     () async {
       final transport = _Recording();
       final core = NetworkExtensionCore(transport: transport);
       addTearDown(() => NetworkExtensionCore(transport: ChannelTransport()));
-      await core.load(
-        NormConfig(
-          version: 1,
-          account: Account(displayName: 'SwagaVPN', status: 'active'),
-          name: 'SwagaVPN',
-          locations: [
-            Location(
-              id: 'fi',
-              label: 'FL [VLESS - tcp]',
-              proxy: const {
-                'type': 'vless',
-                'server': 'fi.example.net',
-                'port': 443,
-                'uuid': 'secret-uuid',
-              },
-            ),
-          ],
-        ),
-      );
+      await core.load(config());
       await core.connect('fi');
 
       final args = transport.calls['start']!;
@@ -74,10 +89,12 @@ void main() {
 }
 
 class _Recording implements ControlTransport {
+  final commands = <String>[];
   final calls = <String, Map<String, Object?>>{};
 
   @override
   Future<T?> invoke<T>(String method, [Map<String, Object?>? args]) async {
+    if (method == 'start' || method == 'stop') commands.add(method);
     calls[method] = args ?? const {};
     return null;
   }

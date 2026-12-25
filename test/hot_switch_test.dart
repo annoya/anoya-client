@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -185,6 +186,29 @@ void main() {
       },
     );
 
+    test('a late switch failure cannot clear the next switch', () async {
+      final profiles = _DelayedProfiles([profile('p1', 'nexus')], false);
+      final core = _RecordingCore(VpnStatus.connected);
+      final c = ProviderContainer(
+        overrides: [
+          vpnCoreProvider.overrideWithValue(core),
+          profilesControllerProvider.overrideWith(() => profiles),
+        ],
+      );
+      addTearDown(c.dispose);
+      final ctrl = c.read(profilesControllerProvider.notifier);
+      final first = ctrl.selectLocation('p1-b');
+      final next = ctrl.selectLocation('p1-a');
+      profiles.requests.first.completeError(StateError('superseded'));
+      await first;
+      final pending = ctrl.state;
+      profiles.requests.last.complete(pending.active!);
+      await next;
+      expect(pending.switching, isTrue);
+      expect(pending.notice, isNull);
+      expect(core.calls, ['reload']);
+    });
+
     test('a stale poll cannot revoke or reload another profile', () async {
       final (core, ctrl) = harness(VpnStatus.connected);
       final old = profile('p2', 'work');
@@ -311,12 +335,20 @@ void main() {
         );
         addTearDown(container.dispose);
         final ctrl = container.read(profilesControllerProvider.notifier);
+        var requests = 0;
         Future<Profile> refresh() => http.runWithClient(
           ctrl.refreshActive,
-          () => MockClient((_) async => http.Response(feed('new'), 200)),
+          () => MockClient((_) async {
+            requests++;
+            return http.Response(feed('new'), 200);
+          }),
         );
         core.failReload = true;
-        await expectLater(refresh(), throwsStateError);
+        await Future.wait([
+          expectLater(refresh(), throwsStateError),
+          expectLater(refresh(), throwsStateError),
+        ]);
+        expect(requests, 1);
         expect(ctrl.state.active, same(original));
         core.failReload = false;
         final accepted = await refresh();
@@ -770,6 +802,22 @@ class _FixedProfiles extends ProfilesController {
     activeId: profiles.first.id,
     switching: switching,
   );
+}
+
+class _DelayedProfiles extends _FixedProfiles {
+  _DelayedProfiles(super.profiles, super.switching);
+  final requests = <Completer<Profile>>[];
+
+  @override
+  Future<Profile> renewSelection(
+    Profile p,
+    String selection, {
+    bool force = false,
+  }) {
+    final request = Completer<Profile>();
+    requests.add(request);
+    return request.future;
+  }
 }
 
 class _RenewingProfiles extends _FixedProfiles {

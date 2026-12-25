@@ -117,6 +117,9 @@ app does not have (ADR-005), with nowhere to decline it.
   "paused", "armed but not accepted by the system" and "working" are four
   different states and the UI names all four.
 - A manual disconnect always wins over on-demand until the user connects again.
+  Stop goes out without waiting for the pause to reach disk. Cancellation
+  invalidates a pending start both while loading the profile and while
+  rendering the platform configuration.
 - On-demand changes reach the system one at a time and in order; the last one
   sticks (`test/on_demand_order_test.dart`).
 - The persisted config is updated whenever the effective config changes
