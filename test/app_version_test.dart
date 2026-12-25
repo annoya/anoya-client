@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:anoya/core/app_version.dart';
 import 'package:anoya/core/device_identity.dart';
@@ -8,26 +9,31 @@ import 'package:anoya/core/device_identity.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(loadAppVersion);
+  Future<void> loadBuild(String build) async {
+    PackageInfo.setMockInitialValues(
+      appName: kAppName,
+      packageName: 'org.example.anoya',
+      version: '2.3.4',
+      buildNumber: build,
+      buildSignature: '',
+    );
+    await loadAppVersion();
+  }
 
-  test('the version the app reports is the one pubspec carries', () async {
-    final pubspec = File('pubspec.yaml').readAsStringSync();
-    final m = RegExp(
-      r'^version:\s*(\S+?)\+(\S+)\s*$',
-      multiLine: true,
-    ).firstMatch(pubspec);
-    expect(m, isNotNull, reason: 'pubspec must carry version: <name>+<build>');
-    expect(appVersion, m!.group(1));
-    expect(appBuild, m.group(2));
+  setUp(() => loadBuild('57'));
+
+  test('uses the installed version even for a build override', () {
+    expect(appVersion, '2.3.4');
+    expect(appBuild, '57');
+    expect(DeviceIdentity.userAgent, 'Anoya/2.3.4');
+    expect(appVersionLabel, '2.3.4 (57)');
   });
 
-  test(
-    'the pubspec is shipped as an asset — without it there is no version',
-    () async {
-      expect(appVersion, isNotEmpty);
-      expect(appVersionLabel, isNot('unknown'));
-    },
-  );
+  test('a missing build number leaves the version usable', () async {
+    await loadBuild('');
+    expect(appVersionLabel, '2.3.4');
+    expect(DeviceIdentity.userAgent, 'Anoya/2.3.4');
+  });
 
   test('the engine pin matches go.mod', () {
     final gomod = File('native/mihomocore/go.mod').readAsStringSync();

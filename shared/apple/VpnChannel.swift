@@ -182,8 +182,6 @@ enum VpnChannel {
                                             message: error.localizedDescription, details: nil))
                     }
                 }
-            case "device_info":
-                result(deviceInfo())
             case "take_launch_action":
                 result(TunnelNotifications.shared.takeAction())
             case "gateway_abi":
@@ -219,33 +217,6 @@ enum VpnChannel {
         let status = FlutterEventChannel(name: "vpn/status", binaryMessenger: messenger)
         status.setStreamHandler(StatusStreamHandler())
     }
-}
-
-private func deviceInfo() -> [String: String] {
-    let v = ProcessInfo.processInfo.operatingSystemVersion
-    var model = ""
-    #if os(macOS)
-    let key = "hw.model"
-    #else
-    let key = "hw.machine"
-    #endif
-    var size = 0
-    if sysctlbyname(key, nil, &size, nil, 0) == 0, size > 0 {
-        var buf = [CChar](repeating: 0, count: size)
-        if sysctlbyname(key, &buf, &size, nil, 0) == 0 {
-            model = String(cString: buf)
-        }
-    }
-    #if os(macOS)
-    let os = "macOS"
-    #else
-    let os = "iOS"
-    #endif
-    return [
-        "os": os,
-        "version": "\(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : ""),
-        "model": model,
-    ]
 }
 
 private final class StatusStreamHandler: NSObject, FlutterStreamHandler {

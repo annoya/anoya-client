@@ -95,7 +95,14 @@ class AndroidApps {
 
 Future<void> loadAndroidSdk() async {
   if (defaultTargetPlatform != TargetPlatform.android) return;
-  final info = await NetworkExtensionCore.deviceInfo();
-  androidSdk = int.tryParse(info?['sdk'] ?? '') ?? 0;
-  isTv = info?['tv'] == 'true';
+  try {
+    final info = await NetworkExtensionCore.control
+        .invoke<Map<dynamic, dynamic>>('device_info');
+    androidSdk = info?['sdk'] as int? ?? 0;
+    isTv = info?['tv'] == true;
+  } on PlatformException catch (e) {
+    Log.e('Android capabilities unavailable', e.code);
+  } on MissingPluginException {
+    return;
+  }
 }

@@ -4,12 +4,7 @@ description: "A new Flutter project."
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
-# The version of the app, and the only place it is written.
-#
-# Xcode reads it as FLUTTER_BUILD_NAME / FLUTTER_BUILD_NUMBER (both Info.plists
-# and the tunnel target), Gradle as flutter.versionName / flutter.versionCode,
-# and the app itself reads this file — it ships as an asset — at startup. So a
-# bump is this line and nothing else. See lib/core/app_version.dart.
+# Flutter supplies the version and build number to each platform.
 version: 1.2.5+22
 
 environment:
@@ -33,6 +28,8 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   uuid: ^4.6.0
   path: ^1.9.1
+  package_info_plus: ^10.2.2
+  device_info_plus: ^13.2.0
   path_provider: ^2.1.6
   crypto: ^3.0.6
   yaml: ^3.1.3            # parse Clash/mihomo-format subscriptions
@@ -78,9 +75,6 @@ flutter:
   assets:
     - assets/brands/
     - assets/icons/
-    # Shipped so the app can read its own version out of the one place it is
-    # written, rather than keeping a copy in Dart that has to be bumped too.
-    - pubspec.yaml
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

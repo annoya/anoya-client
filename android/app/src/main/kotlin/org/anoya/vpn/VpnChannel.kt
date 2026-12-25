@@ -177,9 +177,6 @@ object VpnChannel {
                     }
                 }
                 "device_info" -> result.success(mapOf(
-                    "os" to "Android",
-                    "version" to Build.VERSION.RELEASE,
-                    "model" to Build.MODEL,
                     "sdk" to Build.VERSION.SDK_INT,
                     "tv" to isTv(context),
                 ))

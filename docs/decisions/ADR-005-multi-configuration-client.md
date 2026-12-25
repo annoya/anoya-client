@@ -204,7 +204,8 @@ uses only the newly offered list.
   serial: a panel only needs to tell devices apart, and a hardware id would give
   unrelated providers a common key for the device (SPEC-CLIENT §4.1).
 - The User-Agent is `<app name>/<version>`, the name matching the bundle name and
-  the version read from `pubspec.yaml`. Panels match template rules on it, so a
+  the version from the installed package, including build-time overrides.
+  Build numbers stay out of this header. Panels match template rules on it, so a
   drift is a silent capability loss. Pinned by `test/app_version_test.dart`
   (*the app name matches the bundle it ships as*, *the User-Agent is the name
   and that version*) and `test/device_identity_test.dart`.

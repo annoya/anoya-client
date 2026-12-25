@@ -19,10 +19,23 @@ void main() {
       (call) async => tmp.path,
     );
     messenger.setMockMethodCallHandler(
-      const MethodChannel('vpn/control'),
-      (call) async => call.method == 'device_info'
-          ? {'os': 'iOS', 'version': '18.0', 'model': 'iPhone16,1'}
-          : throw PlatformException(code: 'no platform in tests'),
+      const MethodChannel('dev.fluttercommunity.plus/device_info'),
+      (call) async => {
+        'computerName': 'private',
+        'hostName': 'private.local',
+        'arch': 'arm64',
+        'model': 'Mac14,2',
+        'modelName': 'MacBook Air',
+        'kernelVersion': '',
+        'osRelease': '',
+        'majorVersion': 15,
+        'minorVersion': 1,
+        'patchVersion': 0,
+        'activeCPUs': 8,
+        'memorySize': 0,
+        'cpuFrequency': 0,
+        'systemGUID': 'private-guid',
+      },
     );
     DeviceIdentityStore.debugCache(null);
   });
@@ -32,7 +45,7 @@ void main() {
       null,
     );
     messenger.setMockMethodCallHandler(
-      const MethodChannel('vpn/control'),
+      const MethodChannel('dev.fluttercommunity.plus/device_info'),
       null,
     );
     tmp.deleteSync(recursive: true);
@@ -73,10 +86,11 @@ void main() {
       final id = await DeviceIdentityStore.load();
       expect(id.headers['x-hwid'], id.hwid);
       expect(id.headers['user-agent'], DeviceIdentity.userAgent);
-      expect(id.headers['x-device-os'], 'iOS');
-      expect(id.headers['x-ver-os'], '18.0');
-      expect(id.headers['x-device-model'], 'iPhone16,1');
-      expect(id.label, 'iPhone16,1 · iOS 18.0');
+      expect(id.headers['x-device-os'], 'macOS');
+      expect(id.headers['x-ver-os'], '15.1');
+      expect(id.headers['x-device-model'], 'Mac14,2');
+      expect(id.label, 'Mac14,2 · macOS 15.1');
+      expect(id.headers.toString(), isNot(contains('private')));
     },
     skip: Platform.isLinux || Platform.isWindows
         ? 'desktop builds describe the device without the platform channel'

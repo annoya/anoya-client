@@ -1,10 +1,32 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anoya/core/android_apps.dart';
 import 'package:anoya/core/platform_support.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+  test('Android TV and process rules work without device metadata', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    const channel = MethodChannel('vpn/control');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'device_info');
+      return {'sdk': 30, 'tv': true};
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      androidSdk = 0;
+      isTv = false;
+    });
+    await loadAndroidSdk();
+    expect(isTv, isTrue);
+    expect(supportsProcessRules, isTrue);
+  });
 
   test('files are offered to share everywhere but Linux', () {
     for (final platform in TargetPlatform.values) {

@@ -1,6 +1,6 @@
 library;
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'log.dart';
 
@@ -15,17 +15,9 @@ String get appBuild => _build;
 
 Future<void> loadAppVersion() async {
   try {
-    final text = await rootBundle.loadString('pubspec.yaml');
-    final m = RegExp(
-      r'^version:\s*(\S+?)\+(\S+)\s*$',
-      multiLine: true,
-    ).firstMatch(text);
-    if (m == null) {
-      Log.e('app version', 'pubspec carries no version: <name>+<build> line');
-      return;
-    }
-    _version = m.group(1)!;
-    _build = m.group(2)!;
+    final info = await PackageInfo.fromPlatform();
+    _version = info.version;
+    _build = info.buildNumber;
   } catch (e) {
     Log.e('app version', e);
   }
@@ -41,8 +33,11 @@ String get engineVersionLabel {
       : 'mihomo $version';
 }
 
-String get appVersionLabel =>
-    _version.isEmpty ? 'unknown' : '$_version ($_build)';
+String get appVersionLabel => _version.isEmpty
+    ? 'unknown'
+    : _build.isEmpty
+    ? _version
+    : '$_version ($_build)';
 
 const kTermsUrl = 'https://anoya.io/terms';
 const kPrivacyUrl = 'https://anoya.io/privacy';

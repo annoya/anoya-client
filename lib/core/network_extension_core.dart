@@ -319,26 +319,6 @@ class NetworkExtensionCore implements VpnCore {
     }
   }
 
-  static Future<Map<String, String>?> deviceInfo() async {
-    try {
-      if (Platform.isWindows || Platform.isLinux) {
-        return {
-          'os': Platform.isWindows ? 'Windows' : 'Linux',
-          'version': Platform.operatingSystemVersion,
-          'model': '',
-        };
-      }
-      final info = await _control.invoke<Map<dynamic, dynamic>>('device_info');
-      if (info == null) return null;
-      return info.map((k, v) => MapEntry('$k', '$v'));
-    } on PlatformException catch (e) {
-      Log.e('NE device_info failed', e.message ?? e.code);
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
-  }
-
   static Future<String?> sharedDir() async {
     try {
       return await _control.invoke<String>('shared_dir');

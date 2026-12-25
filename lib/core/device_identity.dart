@@ -1,11 +1,12 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'app_version.dart';
 import 'json_file_store.dart';
-import 'network_extension_core.dart';
+import 'log.dart';
 
 class DeviceIdentity {
   const DeviceIdentity({
@@ -85,19 +86,42 @@ class DeviceIdentityStore {
       RegExp(r'^[A-Za-z0-9=-]+$').hasMatch(s);
 
   static Future<(String, String, String)> _describeDevice() async {
-    final os = Platform.isIOS
-        ? 'iOS'
-        : Platform.isMacOS
-        ? 'macOS'
-        : Platform.operatingSystem;
-    final native = await NetworkExtensionCore.deviceInfo();
-    if (native != null) {
+    if (Platform.isWindows || Platform.isLinux) {
       return (
-        (native['os'] ?? os).toString(),
-        (native['version'] ?? '').toString(),
-        (native['model'] ?? '').toString(),
+        Platform.isWindows ? 'Windows' : 'Linux',
+        Platform.operatingSystemVersion,
+        '',
       );
     }
+
+    final plugin = DeviceInfoPlugin();
+    try {
+      if (Platform.isIOS) {
+        final info = await plugin.iosInfo;
+        return ('iOS', info.systemVersion, info.utsname.machine);
+      }
+      if (Platform.isMacOS) {
+        final info = await plugin.macOsInfo;
+        final version = [
+          info.majorVersion,
+          info.minorVersion,
+          if (info.patchVersion > 0) info.patchVersion,
+        ].join('.');
+        return ('macOS', version, info.model);
+      }
+      if (Platform.isAndroid) {
+        final info = await plugin.androidInfo;
+        return ('Android', info.version.release, info.model);
+      }
+    } catch (e) {
+      Log.e('device info unavailable', e.runtimeType);
+    }
+    final os = switch (Platform.operatingSystem) {
+      'ios' => 'iOS',
+      'macos' => 'macOS',
+      'android' => 'Android',
+      final name => name,
+    };
     return (os, _versionFromDartIo(), '');
   }
 

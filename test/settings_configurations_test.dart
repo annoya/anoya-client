@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +20,16 @@ import 'package:anoya/l10n/l10n.dart';
 import 'support/ds_finders.dart';
 
 void main() {
-  setUpAll(loadAppVersion);
+  setUpAll(() async {
+    PackageInfo.setMockInitialValues(
+      appName: kAppName,
+      packageName: 'org.example.anoya',
+      version: '2.3.4',
+      buildNumber: '57',
+      buildSignature: '',
+    );
+    await loadAppVersion();
+  });
 
   Profile profile(String id, String name) => Profile(
     id: id,
