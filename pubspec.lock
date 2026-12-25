@@ -185,6 +185,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "8.1.0"
+  dunya:
+    dependency: "direct main"
+    description:
+      name: dunya
+      sha256: af7ee244650607037a38d626e1a92ae71fdceab7acd8e83af1f885f971393b2a
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.0"
   fake_async:
     dependency: transitive
     description:

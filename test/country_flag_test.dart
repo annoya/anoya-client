@@ -15,6 +15,19 @@ void main() {
       expect(flagEmoji('США — Нью-Йорк'), '🇺🇸');
     });
 
+    test('territories and alternative spellings keep their flags', () {
+      expect(flagEmoji('Фарерские острова'), '🇫🇴');
+      expect(flagEmoji('Косово'), '🇽🇰');
+      expect(flagEmoji('КНДР'), '🇰🇵');
+      expect(flagEmoji('Турция'), '🇹🇷');
+      expect(flagEmoji('Türkiye'), '🇹🇷');
+    });
+
+    test('a common Russian pronoun is not Togo', () {
+      expect(flagEmoji('Для того чтобы смотреть видео'), isNull);
+      expect(flagEmoji('Togo'), '🇹🇬');
+    });
+
     test('a city stands for its country', () {
       expect(flagEmoji('Frankfurt 1'), '🇩🇪');
       expect(flagEmoji('Москва'), '🇷🇺');
@@ -67,7 +80,11 @@ void main() {
 
   test('every country the GeoIP picker offers has a flag', () {
     final countries = geoCountries();
-    expect(countries.length, greaterThan(240));
+    expect(countries.length, 250);
+    expect(countries.map((c) => c.$1).toSet(), hasLength(250));
+    expect(countries, contains(('TR', 'Turkey')));
+    expect(countries, contains(('CG', 'Republic of the Congo')));
+    expect(countries, contains(('XK', 'Kosovo')));
     for (final (code, _) in countries) {
       expect(flagForCode(code), isNotNull, reason: code);
     }

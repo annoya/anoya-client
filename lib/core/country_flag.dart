@@ -1,5 +1,7 @@
 library;
 
+import 'package:dunya/l10n.dart' show kCountryNamesRu;
+
 import 'country_names.dart';
 
 String? flagEmoji(String label) {
@@ -59,9 +61,12 @@ final Map<String, String> _byName = () {
     if (key.isNotEmpty) out.putIfAbsent(key, () => code);
   }
 
-  for (final (code, en, ru) in kCountries) {
-    add(en, code);
-    add(ru, code);
+  for (final (code, name) in kCountries) {
+    add(name, code);
+  }
+  for (final entry in kCountryNamesRu.entries) {
+    // "Того" is also a common Russian pronoun.
+    if (entry.key != 'TG') add(entry.value, entry.key);
   }
   kCountryAliases.forEach(add);
   return out;
@@ -121,5 +126,4 @@ String? _countryCode(String label) {
 }
 
 List<(String, String)> geoCountries() =>
-    [for (final (code, en, _) in kCountries) (code, en)]
-      ..sort((a, b) => a.$2.compareTo(b.$2));
+    [...kCountries]..sort((a, b) => a.$2.compareTo(b.$2));

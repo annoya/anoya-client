@@ -231,6 +231,7 @@ runtime are BSD 3-Clause.
 | crypto | https://github.com/dart-lang/core | BSD 3-Clause License | https://pub.dev/packages/crypto/license |
 | cryptography | https://github.com/dint-dev/cryptography | Apache License 2.0 | https://pub.dev/packages/cryptography/license |
 | device_info_plus | https://github.com/fluttercommunity/plus_plugins | BSD 3-Clause License | https://pub.dev/packages/device_info_plus/license |
+| dunya | https://github.com/Cresentrix/dunya | MIT License | https://pub.dev/packages/dunya/license |
 | ffi | https://github.com/dart-lang/native | BSD 3-Clause License | https://pub.dev/packages/ffi/license |
 | file_picker | https://github.com/vicajilau/flutter_file_picker | MIT License | https://pub.dev/packages/file_picker/license |
 | flutter_appauth | https://github.com/MaikuB/flutter_appauth | BSD 3-Clause License | https://pub.dev/packages/flutter_appauth/license |
