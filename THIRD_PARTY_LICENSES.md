@@ -233,6 +233,7 @@ runtime are BSD 3-Clause.
 | device_info_plus | https://github.com/fluttercommunity/plus_plugins | BSD 3-Clause License | https://pub.dev/packages/device_info_plus/license |
 | ffi | https://github.com/dart-lang/native | BSD 3-Clause License | https://pub.dev/packages/ffi/license |
 | file_picker | https://github.com/vicajilau/flutter_file_picker | MIT License | https://pub.dev/packages/file_picker/license |
+| flutter_appauth | https://github.com/MaikuB/flutter_appauth | BSD 3-Clause License | https://pub.dev/packages/flutter_appauth/license |
 | flutter_riverpod | https://github.com/rrousselGit/riverpod | MIT License | https://pub.dev/packages/flutter_riverpod/license |
 | flutter_secure_storage | https://github.com/mogol/flutter_secure_storage | BSD 3-Clause License | https://pub.dev/packages/flutter_secure_storage/license |
 | flutter_svg | https://github.com/flutter/packages | MIT License | https://pub.dev/packages/flutter_svg/license |

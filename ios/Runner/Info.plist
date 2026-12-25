@@ -27,6 +27,7 @@
 			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>vpnclient</string>
 				<string>anoya</string>
 			</array>
 		</dict>

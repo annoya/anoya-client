@@ -10,12 +10,10 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         VpnChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
         takeAction(intent)
-        WebAuthChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         VpnChannel.unregister(this)
-        WebAuthChannel.unregister(this)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -42,11 +40,6 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_ACTION = "org.anoya.vpn.ACTION"
         const val ACTION_SERVER_PICKER = "server_picker"
         const val IMPORT_SCHEME = "anoya"
-    }
-
-    override fun onResume() {
-        super.onResume()
-        WebAuthChannel.onHostResumed()
     }
 
     override fun onRequestPermissionsResult(

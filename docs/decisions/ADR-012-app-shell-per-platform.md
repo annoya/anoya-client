@@ -126,9 +126,8 @@ designed for 393×852; a 1280×720 default shows one column in a field.
   first successful connect, when the foreground notification exists to be
   seen. A refusal is final (`VpnChannel.maybeAskForNotifications`). Without it
   the tunnel still runs; only the shade entry is dropped.
-- A second web sign-in start cancels the pending one (`superseded`): the first
-  browser tab can no longer answer anything the app waits for
-  (`WebAuthChannel.kt`).
+- Only one web sign-in can own the AppAuth callback. A second attempt
+  is dismissed silently while the first is running (ADR-006).
 - `scripts/build-android.sh` builds one APK per ABI plus a universal one,
   named `<label>-<version>-<abi>.apk` (`-universal` for the fat one) from the
   manifest label and pubspec version. ABIs are pinned there (armeabi-v7a,
@@ -218,7 +217,7 @@ is for.
   `linux/runner/my_application.cc`, `tray_icon.cc`; `linux/CMakeLists.txt`
   (the frames), `linux/packaging/nfpm.yaml`
 - `android/app/src/main/kotlin/org/anoya/vpn/VpnChannel.kt`,
-  `WebAuthChannel.kt`, `TunnelFiles.kt`
+  `TunnelFiles.kt`
 - `shared/apple/PacketTunnelProvider.swift`,
   `native/mihomocore/service/files.go`
 - `linux/packaging/scripts/`, `scripts/build-android.sh`

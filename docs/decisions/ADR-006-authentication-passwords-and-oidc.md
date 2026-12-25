@@ -30,10 +30,12 @@ This mirrors how NetBird does it, which was checked before committing.
 client, no client secret. It returns the ID token to management, which validates
 it against JWKS: issuer, audience, expiry, `email_verified`, and the domain
 allowlist. The nonce is the client's: it generates it and checks it in the
-token it got back; management is not told the nonce and does not check it. The browser leg returns to the custom scheme `vpnclient://auth`: on
-macOS and iOS through `ASWebAuthenticationSession`, on Android through the
-user's browser and an activity registered for that scheme
-(`WebAuthCallbackActivity`). All three answer the same `vpn/web_auth` channel.
+token it got back. Management never receives the expected nonce separately.
+On iOS, macOS and Android, `flutter_appauth` handles discovery, PKCE, state,
+browser callbacks to `vpnclient://auth` and code exchange. This keeps one
+protocol implementation per platform and avoids maintaining custom browser
+channels. The app forwards only the ID token and keeps provider error details
+out of shared logs.
 
 **Users are provisioned just-in-time.** A verified identity from an allowed
 domain gets an account in the provider's default user list, recording
@@ -116,9 +118,7 @@ worth doing when a customer asks, not before.
 - `anoya-web-panel/management/internal/httpapi/` — `GET /api/client/auth-config`,
   `POST /api/client/login/oidc`, admin CRUD for providers.
 - `anoya-web-panel/management/webui/src/pages/SSO.tsx` — provider configuration.
-- `lib/core/oidc_login.dart` — PKCE over the `vpn/web_auth` channel.
-- `shared/apple/WebAuthChannel.swift` (symlinked into both Runners) and
-  `android/.../WebAuthChannel.kt` + `WebAuthCallbackActivity.kt` — the
-  browser leg on each platform.
+- `lib/core/oidc_login.dart` — AppAuth request and nonce check.
+- `test/oidc_login_test.dart` — public client, callback, nonce and cancellation.
 - `lib/features/sign_in_screen.dart` — the SSO button, shown only when
   the server advertises a provider.

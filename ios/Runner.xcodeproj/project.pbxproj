@@ -22,7 +22,6 @@ A1C0FFEE5EC0E70000000004 /* TunnelConfigStore.swift in Sources */ = {isa = PBXBu
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
-		99797FD5735E9477D73A29DD /* WebAuthChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC6C5EE46FF78FE87AD5D9D /* WebAuthChannel.swift */; };
 		A6A61AGW0000000000000002 /* Libagw.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A6A61AGW0000000000000001 /* Libagw.xcframework */; };
 		C03E7F4E664138EA498A71C0 /* VPNManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B16396960913B0A37EF883E0 /* VPNManager.swift */; };
 		FCF4CAFD7143D1143147C66D /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5B49AACD2FAA77C94ADA3519 /* Pods_Runner.framework */; };
@@ -79,7 +78,6 @@ A1C0FFEE5EC0E70000000004 /* TunnelConfigStore.swift in Sources */ = {isa = PBXBu
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
-		3DC6C5EE46FF78FE87AD5D9D /* WebAuthChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WebAuthChannel.swift; sourceTree = "<group>"; };
 		5B49AACD2FAA77C94ADA3519 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		6E1CF7BD30088D52009BE363 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = System/Library/Frameworks/NetworkExtension.framework; sourceTree = SDKROOT; };
 		6E1CF7D430088D72009BE363 /* Tunnel.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Tunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -256,7 +254,6 @@ A1C0FFEE5EC0E70000000003 /* TunnelConfigStore.swift */ = {isa = PBXFileReference
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
-				3DC6C5EE46FF78FE87AD5D9D /* WebAuthChannel.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				3CDAE223D9D9C6983D4B5374 /* VPN */,
 			);
@@ -510,7 +507,6 @@ A1C0FFEE5EC0E70000000003 /* TunnelConfigStore.swift */ = {isa = PBXFileReference
 				5F9CE7FB4ABB49126380487E /* VpnChannel.swift in Sources */,
 				24992D5451E8738D651E2A76 /* CloudSyncChannel.swift in Sources */,
 				A1C0FFEE5EC0E70000000004 /* TunnelConfigStore.swift in Sources */,
-				99797FD5735E9477D73A29DD /* WebAuthChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
