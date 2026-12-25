@@ -1,4 +1,5 @@
-import 'amnezia/wg_keys.dart';
+import 'package:uuid/uuid.dart';
+
 import 'json_file_store.dart';
 import 'profile.dart';
 import 'secret_store.dart';
@@ -44,7 +45,7 @@ class ProfileStore {
     const key = 'amnezia_install_uuid';
     final existing = await _secure.read(key);
     if (existing != null && existing.length >= 32) return existing;
-    final fresh = generateVlessId();
+    final fresh = const Uuid().v4();
     await _secure.write(key, fresh);
     return fresh;
   }

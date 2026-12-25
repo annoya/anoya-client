@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'log.dart';
@@ -22,7 +23,7 @@ class JsonFileStore {
 
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/$filename');
+    return File(p.join(dir.path, filename));
   }
 
   Future<T> load<T>(T Function(dynamic json) decode, T fallback) async {

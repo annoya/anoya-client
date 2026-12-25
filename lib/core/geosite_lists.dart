@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:path/path.dart' as p;
+
 import 'geo_store.dart';
 import 'geosite_index.dart';
 import 'log.dart';
@@ -250,12 +252,12 @@ class GeositeLists {
     final wanted = {
       _manifestFile,
       for (final n in keep) ...[
-        _domainsPath(dir, n).split('/').last,
-        _classicalPath(dir, n).split('/').last,
+        p.basename(_domainsPath(dir, n)),
+        p.basename(_classicalPath(dir, n)),
       ],
     };
     await for (final e in dir.list()) {
-      if (e is! File || wanted.contains(e.uri.pathSegments.last)) continue;
+      if (e is! File || wanted.contains(p.basename(e.path))) continue;
       try {
         await e.delete();
       } catch (err) {

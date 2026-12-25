@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 import '../../l10n/l10n.dart';
 import '../app_error.dart';
 import '../log.dart';
@@ -119,7 +121,7 @@ final class AmneziaSource {
         ? _state.serviceProtocol
         : parts.protocol;
     final wg = protocol == 'awg' ? await generateWgKeyPair() : null;
-    final publicKey = wg?.publicKey ?? generateVlessId();
+    final publicKey = wg?.publicKey ?? const Uuid().v4();
 
     final gw = await _gateway();
     final res = await gw.config(

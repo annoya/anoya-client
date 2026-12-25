@@ -230,7 +230,6 @@ runtime are BSD 3-Clause.
 | camera | https://github.com/flutter/packages | BSD 3-Clause License | https://pub.dev/packages/camera/license |
 | crypto | https://github.com/dart-lang/core | BSD 3-Clause License | https://pub.dev/packages/crypto/license |
 | cryptography | https://github.com/dint-dev/cryptography | Apache License 2.0 | https://pub.dev/packages/cryptography/license |
-| cupertino_icons | https://github.com/flutter/packages | MIT License | https://pub.dev/packages/cupertino_icons/license |
 | ffi | https://github.com/dart-lang/native | BSD 3-Clause License | https://pub.dev/packages/ffi/license |
 | file_picker | https://github.com/vicajilau/flutter_file_picker | MIT License | https://pub.dev/packages/file_picker/license |
 | flutter_riverpod | https://github.com/rrousselGit/riverpod | MIT License | https://pub.dev/packages/flutter_riverpod/license |
@@ -240,9 +239,11 @@ runtime are BSD 3-Clause.
 | http | https://github.com/dart-lang/http | BSD 3-Clause License | https://pub.dev/packages/http/license |
 | image_picker | https://github.com/flutter/packages | BSD 3-Clause License, Apache License 2.0 | https://pub.dev/packages/image_picker/license |
 | intl | https://github.com/dart-lang/i18n | BSD 3-Clause License | https://pub.dev/packages/intl/license |
+| path | https://github.com/dart-lang/core | BSD 3-Clause License | https://pub.dev/packages/path/license |
 | path_provider | https://github.com/flutter/packages | BSD 3-Clause License | https://pub.dev/packages/path_provider/license |
 | share_plus | https://github.com/fluttercommunity/plus_plugins | BSD 3-Clause License | https://pub.dev/packages/share_plus/license |
 | url_launcher | https://github.com/flutter/packages | BSD 3-Clause License | https://pub.dev/packages/url_launcher/license |
+| uuid | https://github.com/Daegalus/dart-uuid | MIT License | https://pub.dev/packages/uuid/license |
 | win32 | https://github.com/halildurmus/win32 | BSD 3-Clause License | https://pub.dev/packages/win32/license |
 | yaml | https://github.com/dart-lang/tools | MIT License | https://pub.dev/packages/yaml/license |
 

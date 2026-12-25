@@ -493,9 +493,15 @@ void main() {
     test('is minted once and kept', () async {
       final first = await ProfileStore.amneziaInstallId();
       final again = await ProfileStore.amneziaInstallId();
-      expect(first, isNotEmpty);
       expect(again, first);
-      expect(first, matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(
+        first,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
     });
   });
 
