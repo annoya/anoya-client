@@ -37,7 +37,7 @@ def apple(archive):
     for arch in subprocess.check_output(["xcrun", "lipo", "-archs", binary], text=True).split():
         exports = subprocess.check_output(["xcrun", "dyld_info", "-arch", arch, "-exports", binary], text=True)
         check_exports(exports, "_")
-        subprocess.run(["xcrun", "lipo", "-verify_arch", arch, executable(extension)], check=True)
+        subprocess.run(["xcrun", "lipo", executable(extension), "-verify_arch", arch], check=True)
     if b"main.MihomoStart" not in executable(extension).read_bytes():
         raise SystemExit("error: missing Go entry point in Tunnel.appex")
     print("Verified embedded Mihomo tunnel")

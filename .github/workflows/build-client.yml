@@ -134,7 +134,8 @@ jobs:
           cache: true
 
       - name: Install pinned Android NDK
-        run: sdkmanager "ndk;$(cat android/ndk-version)"
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$(cat android/ndk-version)"
 
       # The same key signs the GitHub APKs and the bundle uploaded to Play;
       # Play re-signs what it delivers with its own app signing key.
