@@ -512,7 +512,7 @@ A1C0FFEE5EC0E70000000001 /* TunnelConfigStore.swift */ = {isa = PBXFileReference
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$FLUTTER_ROOT\"/packages/flutter_tools/bin/macos_assemble.sh && touch Flutter/ephemeral/tripwire";
+			shellScript = "\"$SRCROOT/../scripts/ensure-native.py\" apple --check || exit 1\n\"$FLUTTER_ROOT\"/packages/flutter_tools/bin/macos_assemble.sh && touch Flutter/ephemeral/tripwire";
 		};
 		D9E3C2DC424067FF7C6DDBAD /* Fix native-asset framework layout */ = {
 			isa = PBXShellScriptBuildPhase;

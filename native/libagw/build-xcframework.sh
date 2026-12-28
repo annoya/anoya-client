@@ -20,8 +20,8 @@ if [ ! -f upstream/go.mod ]; then
   exit 1
 fi
 
-OUT=build
-rm -rf "$OUT" Libagw.xcframework
+OUT=build/apple
+rm -rf "$OUT"
 mkdir -p "$OUT"
 
 # One header set serves every slice: the C ABI does not vary by platform.
@@ -90,5 +90,7 @@ else
 fi
 
 echo ">> packaging Libagw.xcframework"
-xcodebuild -create-xcframework "${XCARGS[@]}" -output Libagw.xcframework >/dev/null
+xcodebuild -create-xcframework "${XCARGS[@]}" -output "$OUT/Libagw.xcframework" >/dev/null
+rm -rf Libagw.xcframework
+mv "$OUT/Libagw.xcframework" .
 echo ">> done: $(pwd)/Libagw.xcframework"

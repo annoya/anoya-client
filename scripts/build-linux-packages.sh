@@ -11,7 +11,9 @@ case "$ARCH" in
 esac
 service="build/linux/service/tunnel-service"
 [ -d "$bundle" ] || { echo "!! no bundle at $bundle — run flutter build linux first" >&2; exit 1; }
-[ -x "$service" ] || { echo "!! no $service — run scripts/build-tunnel-service.sh linux first" >&2; exit 1; }
+[ -x "$service" ] || { echo "!! no $service — run flutter build linux --release first" >&2; exit 1; }
+
+python3 scripts/verify-native.py "$bundle"
 
 NFPM_VERSION="2.47.0"
 # From the release's checksums.txt.

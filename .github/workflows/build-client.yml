@@ -1,6 +1,5 @@
-# Builds the client for the three platforms that can be built on hosted
-# runners: Android APKs, a Windows installer and Linux packages. Apple needs
-# signing identities and a paid team, so those builds stay on a Mac for now.
+# Android, Windows and Linux produce distributable artifacts. Apple archives
+# verify linking without signing or publishing the app.
 #
 # Amnezia support needs credentials that are not in the repository. Set them as
 # four repository secrets — AGW_ENDPOINT, AGW_PUBLIC_KEY_B64, AGW_S3_ENDPOINTS
@@ -42,6 +41,7 @@ jobs:
           channel: stable
           cache: true
 
+      - run: python3 scripts/test-native-cache.py
       - run: flutter pub get
       # The formatter is part of the language, not a preference: a diff that is
       # only whitespace is noise in every review that follows it. The one
@@ -70,6 +70,41 @@ jobs:
       - run: flutter pub get
       - run: flutter test
 
+  apple:
+    name: Unsigned Apple archives
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: native/mihomocore/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Test Go engine
+        working-directory: native/mihomocore
+        run: GOWORK=off go test . ./engine ./mobile
+      - run: flutter pub get
+      - run: scripts/ensure-native.py apple
+      - name: Archive and check tunnel and gateway
+        run: |
+          flutter build macos --release --config-only --no-pub
+          flutter build ios --release --config-only --no-codesign --no-pub
+          for platform in macos ios; do
+            destination=macOS
+            if [ "$platform" = ios ]; then destination=iOS; fi
+            archive="$RUNNER_TEMP/$platform.xcarchive"
+            xcodebuild -workspace "$platform/Runner.xcworkspace" -scheme Runner \
+              -configuration Release -destination "generic/platform=$destination" \
+              -archivePath "$archive" archive CODE_SIGNING_ALLOWED=NO
+            scripts/verify-native.py "$archive"
+          done
+
   android:
     name: Android APK and bundle
     runs-on: ubuntu-latest
@@ -87,7 +122,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: native/mihomocore/go.mod
+          go-version-file: .go-version
           cache-dependency-path: |
             native/mihomocore/go.sum
             native/libagw/upstream/go.sum
@@ -98,15 +133,8 @@ jobs:
           channel: stable
           cache: true
 
-      # gomobile finds the NDK through ANDROID_NDK_HOME; the runner exposes the
-      # one it ships as ANDROID_NDK_LATEST_HOME (a machine variable, so it is
-      # read in the shell, not through the env context). build-so.sh scans
-      # $ANDROID_HOME/ndk on its own.
-      - name: Engine AAR and gateway library
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          native/mihomocore/build-aar.sh
-          native/libagw/build-so.sh
+      - name: Install pinned Android NDK
+        run: sdkmanager "ndk;$(cat android/ndk-version)"
 
       # The same key signs the GitHub APKs and the bundle uploaded to Play;
       # Play re-signs what it delivers with its own app signing key.
@@ -142,6 +170,9 @@ jobs:
           done
           flutter pub get
           scripts/build-android.sh "${args[@]+"${args[@]}"}"
+
+      - name: Check VPN service and native exports in the universal APK
+        run: scripts/verify-native.py build/app/outputs/flutter-apk/*-universal.apk
 
       - name: Artifact names
         id: meta
@@ -191,7 +222,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: native/mihomocore/go.mod
+          go-version-file: .go-version
           cache-dependency-path: |
             native/mihomocore/go.sum
             native/libagw/upstream/go.sum
@@ -202,16 +233,8 @@ jobs:
           channel: stable
           cache: true
 
-      # The service is pure Go and the Wintun driver is a pinned download; the
-      # script does both and verifies the driver's checksum.
-      - name: Tunnel service and Wintun
-        run: scripts/build-tunnel-service.sh
-
-      # The gateway library is cgo, so it needs a C compiler; the runner image
-      # ships MinGW-w64. It has to exist before the app is built — CMake copies
-      # it into the bundle during that build.
-      - name: Gateway library
-        run: native/libagw/build-dll.sh
+      - name: Test native build cache on Windows
+        run: python scripts/test-native-cache.py
 
       - name: Build app
         env:
@@ -230,6 +253,9 @@ jobs:
           done
           flutter pub get
           flutter build windows --release "${args[@]+"${args[@]}"}"
+
+      - name: Load gateway DLL and Wintun and check the tunnel service
+        run: python scripts/verify-native.py build/windows/x64/runner/Release
 
       # Inno Setup is not on PATH even where the image ships it; the version
       # comes from pubspec, the one place it is written.
@@ -276,7 +302,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: native/mihomocore/go.mod
+          go-version-file: .go-version
           cache-dependency-path: |
             native/mihomocore/go.sum
             native/libagw/upstream/go.sum
@@ -295,15 +321,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
-
-      # Pure Go, as on Windows; no driver to fetch, the device is the kernel's.
-      - name: Tunnel service
-        run: scripts/build-tunnel-service.sh linux
-
-      # The gateway library is cgo and builds natively here. It has to exist
-      # before the app is built — CMake copies it into the bundle then.
-      - name: Gateway library
-        run: native/libagw/build-linux.sh
 
       - name: Build app
         env:
@@ -326,7 +343,7 @@ jobs:
       # One nfpm description gives a .deb, an .rpm and an Arch package, plus a
       # portable tar.gz with install.sh for everything else; the version comes
       # from pubspec, the one place it is written.
-      - name: Packages
+      - name: Verify native bundle and build packages
         run: scripts/build-linux-packages.sh amd64
 
       - name: Artifact names

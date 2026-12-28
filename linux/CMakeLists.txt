@@ -135,16 +135,4 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
     COMPONENT Runtime)
 endif()
 
-# The Amnezia gateway library, when it has been built — see
-# native/libagw/build-linux.sh. Dart opens it from the bundle's lib/ by path
-# (lib/core/amnezia/agw_ffi.dart). Checked at install time, not configure
-# time: the library is built by a separate script and may appear after CMake
-# first ran. A bundle without it runs and refuses Amnezia keys.
-set(AGW_SO "${PROJECT_SOURCE_DIR}/../native/libagw/build/linux/libagw.so")
-install(CODE "
-  if(EXISTS \"${AGW_SO}\")
-    file(INSTALL \"${AGW_SO}\" DESTINATION \"${INSTALL_BUNDLE_LIB_DIR}\")
-  else()
-    message(STATUS \"libagw.so was not built - this bundle has no Amnezia support\")
-  endif()
-  " COMPONENT Runtime)
+include("${PROJECT_SOURCE_DIR}/../scripts/desktop-native.cmake")

@@ -3,6 +3,7 @@
 #   SIGNTOOL_SUBJECT_NAME in the environment works the same as --sign.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/flutter-env.sh
 
 SUBJECT="${SIGNTOOL_SUBJECT_NAME:-}"
 TIMESTAMP_URL="${SIGNTOOL_TIMESTAMP_URL:-http://timestamp.comodoca.com/?td=sha256}"
@@ -39,11 +40,10 @@ fi
 ISCC="$(find_iscc)"
 [ -n "$ISCC" ] || { echo "!! ISCC.exe not found — install Inno Setup 6" >&2; exit 1; }
 
-scripts/build-tunnel-service.sh
-native/libagw/build-dll.sh
+"${flutter_cmd[@]}" pub get
+"${flutter_cmd[@]}" build windows --release "${args[@]+"${args[@]}"}"
 
-flutter pub get
-flutter build windows --release "${args[@]+"${args[@]}"}"
+python scripts/verify-native.py "$RELEASE"
 
 if [ -n "$SUBJECT" ]; then
   echo ">> signing binaries as \"$SUBJECT\""

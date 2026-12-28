@@ -14,13 +14,13 @@ ANDROID_API="${ANDROID_API:-24}"
 # Pin the upstream gomobile/gobind into the build dir instead of trusting
 # whatever fork happens to be on PATH (a sagernet gomobile expects its own
 # bind package in go.mod and fails the build).
-TOOLS="$(pwd)/build/tools"
+MOBILE="$(awk '$1 == "golang.org/x/mobile" {print $2}' go.mod)"
+: "${MOBILE:?missing golang.org/x/mobile in go.mod}"
+TOOLS="$(pwd)/build/tools/$(go env GOVERSION)/$MOBILE"
 if [ ! -x "$TOOLS/gomobile" ] || [ ! -x "$TOOLS/gobind" ]; then
-  echo ">> installing gomobile/gobind into build/tools"
-  # GOARCH pinned to the host: a global `go env -w GOARCH=...` would turn
-  # this into a cross-compile, which `go install` with GOBIN refuses.
+  echo ">> installing gomobile/gobind $MOBILE"
   GOBIN="$TOOLS" GOARCH="$(go env GOHOSTARCH)" go install \
-    golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+    "golang.org/x/mobile/cmd/gomobile@$MOBILE" "golang.org/x/mobile/cmd/gobind@$MOBILE"
 fi
 export PATH="$TOOLS:$PATH"
 

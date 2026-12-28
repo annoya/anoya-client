@@ -19,9 +19,12 @@ if [ ! -f upstream/go.mod ]; then
   exit 1
 fi
 
-NDK_DIR="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)"
-[ -n "$NDK_DIR" ] || { echo "!! no NDK under $ANDROID_HOME/ndk" >&2; exit 1; }
+NDK_DIR="${ANDROID_NDK_HOME:-$ANDROID_HOME/ndk/$(cat ../../android/ndk-version)}"
+[ -d "$NDK_DIR" ] || { echo "!! missing NDK: $NDK_DIR" >&2; exit 1; }
 HOST="$(uname | tr '[:upper:]' '[:lower:]')-x86_64"
+case "$HOST" in
+  mingw*|msys*) HOST=windows-x86_64 ;;
+esac
 BIN="$NDK_DIR/toolchains/llvm/prebuilt/$HOST/bin"
 [ -d "$BIN" ] || BIN="$NDK_DIR/toolchains/llvm/prebuilt/$(uname | tr '[:upper:]' '[:lower:]')-aarch64/bin"
 
@@ -33,8 +36,11 @@ build() { # abi goarch triple
   local abi="$1" goarch="$2" triple="$3"
   echo ">> $abi"
   mkdir -p "$OUT/$abi"
-  CGO_ENABLED=1 GOOS=android GOARCH="$goarch" GOARM=7 \
-    CC="$BIN/${triple}${ANDROID_API}-clang" \
+  local compiler="$BIN/${triple}${ANDROID_API}-clang"
+  if [ "$HOST" = windows-x86_64 ]; then
+    printf -v compiler '"%s" --target=%s' "$(cygpath -m "$BIN/clang.exe")" "${triple}${ANDROID_API}"
+  fi
+  CGO_ENABLED=1 GOOS=android GOARCH="$goarch" GOARM=7 CC="$compiler" \
     go build -buildmode=c-shared -trimpath -ldflags="-s -w" \
       -o "$OUT/$abi/libagw.so" .
 }

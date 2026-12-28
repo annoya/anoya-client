@@ -205,8 +205,15 @@ throughput ever matters; until then gVisor is the stack that is known to work.
 
 - Two build systems are in play: Flutter for the app and a standalone Go module
   for the engine. `MihomoCore.xcframework` is over 250 MB and therefore not
-  committed — it is built on demand, and a stale one silently keeps old
-  behavior. See the "Which check when" section of `AGENTS.md`.
+  committed. Xcode, Gradle and CMake prepare the engine and gateway independently.
+  Reuse requires matching digests of inputs and outputs, including upstream
+  gateway sources, Go module files, build scripts and target settings.
+  Modification times miss deleted files and changes after checkout. Each
+  build holds a lock for its artifact so concurrent starts share the result.
+  The desktop runner depends on the service build. Its installer registers
+  the service separately so compiling a debug build requires no elevation.
+  CI checks the packaged service and the archived extension alongside the
+  gateway exports that Dart loads at runtime.
 - Anything the app wants from inside the tunnel (status, hot reload; logs until ADR-016) has
   to travel over IPC. That constraint shapes ADR-002 and the logging design.
 - The extension is memory-constrained on iOS (~50 MB). Measured peak is under

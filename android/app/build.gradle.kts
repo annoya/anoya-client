@@ -8,7 +8,7 @@ plugins {
 android {
     namespace = "org.anoya.vpn"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = rootProject.file("ndk-version").readText().trim()
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -56,6 +56,17 @@ flutter {
     source = "../.."
 }
 
+val sdkDir = androidComponents.sdkComponents.sdkDirectory
+val prepareGo by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir.parentFile)
+    environment("ANDROID_HOME", sdkDir.get().asFile.absolutePath)
+    environment("JAVA_HOME", System.getProperty("java.home"))
+    val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+    commandLine(python, "scripts/ensure-native.py", "android")
+}
+
+tasks.named("preBuild") { dependsOn(prepareGo) }
+
 dependencies {
-    implementation(files("libs/mihomocore.aar"))
+    implementation(files("libs/mihomocore.aar").builtBy(prepareGo))
 }

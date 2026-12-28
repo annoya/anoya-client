@@ -43,21 +43,62 @@ are identical.
 
 ## Build
 
+Use the Flutter SDK from `.fvmrc` and Go from `.go-version`. Install Python
+3.9+ and initialize the gateway submodule before opening the project.
+With FVM, run `fvm use` to configure the local VS Code SDK and use
+`fvm flutter` for direct Flutter commands.
+
 ```bash
-./scripts/build.sh                      # engine when stale, app, run
+git submodule update --init --recursive
+flutter pub get
+# On Android build hosts, install the pinned NDK in the project SDK.
+sdkmanager "ndk;$(cat android/ndk-version)"
 ```
 
-The Go engine is a standalone module and is **not** part of the Go workspace:
+Run Flutter from VS Code or the CLI, or build the shared Runner scheme
+in Xcode. The scheme prepares both frameworks before Xcode plans the build.
+A build phase checks them again because Xcode can continue after a failed
+scheme pre-action. Gradle prepares the engine AAR and the gateway libraries
+before resolving the app's local dependency. Bash and Go must be on PATH.
+CMake builds the desktop service and gateway before the Flutter runner.
+On Windows, put Git for Windows, Python and x64 MinGW-w64 GCC on PATH.
+The first Windows build downloads Wintun and verifies its pinned SHA-256.
+Linux needs GCC or Clang. Use the installer or distribution package to
+register the system service. Building the runner alone does not install it.
+The app wrapper scripts prefer FVM when installed.
 
 ```bash
-cd native/mihomocore
-GOWORK=off go test .
-./build-xcframework.sh                   # macos-arm64 + ios-arm64 + simulator
+./scripts/build.sh macos
+./scripts/build.sh ios build --simulator
+./scripts/build-android.sh
+./scripts/build-windows.sh    # Git Bash and Inno Setup 6
+flutter build linux --release && ./scripts/build-linux-packages.sh
 ```
 
-`MihomoCore.xcframework` is 129 MB and not committed. A stale one silently keeps
-the previous engine behaviour — rebuild it after any change under
-`native/mihomocore/`, then rebuild the app.
+To prepare native dependencies separately or diagnose a stale artifact,
+run the corresponding command from the repository root. Add `--check` to
+fail on a stale artifact without rebuilding.
+
+```bash
+scripts/ensure-native.py apple
+scripts/ensure-native.py android
+python scripts/ensure-native.py windows
+scripts/ensure-native.py linux
+(cd native/mihomocore && GOWORK=off go test . ./engine ./mobile)
+python3 scripts/test-native-cache.py
+```
+
+The desktop packaging scripts load the bundled gateway and check its Dart
+exports on the target OS. To run just these checks after a release build:
+
+```bash
+python scripts/verify-native.py build/windows/x64/runner/Release
+python3 scripts/verify-native.py build/linux/x64/release/bundle
+```
+
+After archiving, run `scripts/verify-native.py path/to/Runner.xcarchive`
+or `scripts/verify-native.py path/to/universal.apk`. APK verification uses
+`ANDROID_HOME`, Android command-line tools and the pinned NDK.
 
 ## Run on an iOS device
 

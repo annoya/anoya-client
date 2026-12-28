@@ -100,12 +100,16 @@ git submodule update --init --recursive
 |---|---|
 | macOS | `./scripts/build.sh macos` |
 | iOS | `./scripts/build.sh ios` |
-| Android | `native/mihomocore/build-aar.sh && native/libagw/build-so.sh && ./scripts/build-android.sh` |
+| Android | `./scripts/build-android.sh` |
 | Windows | `./scripts/build-windows.sh` in Git Bash; `--sign "<certificate subject>"` signs the binaries and the installer |
-| Linux | `./scripts/build-tunnel-service.sh linux && native/libagw/build-linux.sh`, then `flutter build linux` and `./scripts/build-linux-packages.sh` |
+| Linux | `flutter build linux --release && ./scripts/build-linux-packages.sh` |
 
-`scripts/build.sh` rebuilds the Go engine only when it changed. On iOS the
-Network Extension needs a real device.
+All platforms use Python 3.9+ and the Go version in `.go-version`. Android
+also needs the NDK in `android/ndk-version` and a JDK. Windows needs Git for
+Windows and MinGW-w64 in addition to Visual Studio. Linux needs GCC or Clang.
+The shared Runner schemes, Gradle and CMake run the same checks from the
+Flutter CLI and VS Code. See the [build runbook](docs/runbook.md#build).
+The iOS Network Extension needs a real device.
 
 ### `vpn://` keys
 
@@ -122,7 +126,7 @@ flutter test
 ```
 
 CI ([`build-client.yml`](.github/workflows/build-client.yml)) runs both and
-builds Android, Windows and Linux on every push and pull request.
+builds Android, Windows and Linux, and checks unsigned macOS and iOS archives.
 
 ## Documentation
 

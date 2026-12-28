@@ -7,7 +7,7 @@
 ; downloads the geo databases into it while the service reads them.
 ;
 ; Build: scripts/build-windows.sh [--sign <certificate subject>]. By hand:
-; scripts/build-tunnel-service.sh, then `flutter build windows`, then
+; `flutter build windows --release`, then
 ; ISCC.exe windows\installer\Anoya.iss. Version comes from pubspec via
 ; /DAppVersion=<x.y.z> on the ISCC command line; /DSign with /Sanoya=<command>
 ; signs the setup and the uninstaller.

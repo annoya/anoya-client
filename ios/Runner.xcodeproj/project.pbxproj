@@ -477,7 +477,7 @@ A1C0FFEE5EC0E70000000003 /* TunnelConfigStore.swift */ = {isa = PBXFileReference
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+			shellScript = "\"$SRCROOT/../scripts/ensure-native.py\" apple --check || exit 1\n/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
 		};
 /* End PBXShellScriptBuildPhase section */
 

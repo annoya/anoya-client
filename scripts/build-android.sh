@@ -4,6 +4,7 @@
 # and an app bundle for Google Play.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/flutter-env.sh
 
 OUT=build/app/outputs/flutter-apk
 BUNDLE=build/app/outputs/bundle/release
@@ -19,11 +20,11 @@ for arg in "$@"; do
   esac
 done
 
-flutter build apk --release "${targets[@]+"${targets[@]}"}" "${split[@]+"${split[@]}"}" "$@"
+"${flutter_cmd[@]}" build apk --release "${targets[@]+"${targets[@]}"}" "${split[@]+"${split[@]}"}" "$@"
 if [ "${#split[@]}" -gt 0 ]; then
-  flutter build apk --release "${targets[@]+"${targets[@]}"}" "$@"
+  "${flutter_cmd[@]}" build apk --release "${targets[@]+"${targets[@]}"}" "$@"
 fi
-flutter build appbundle --release "${targets[@]+"${targets[@]}"}" "$@"
+"${flutter_cmd[@]}" build appbundle --release "${targets[@]+"${targets[@]}"}" "$@"
 
 label="$(sed -n 's/.*android:label="\([^"]*\)".*/\1/p' android/app/src/main/AndroidManifest.xml | head -1)"
 version="$(awk '/^version:/ {print $2}' pubspec.yaml)"

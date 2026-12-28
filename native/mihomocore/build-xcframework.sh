@@ -21,8 +21,8 @@ MACOS_MIN="${MACOS_MIN:-12.0}"
 # Standalone module (CGO + mihomo deps), not part of the repo go.work.
 export GOWORK=off
 
-OUT=build
-rm -rf "$OUT" MihomoCore.xcframework
+OUT=build/apple
+rm -rf "$OUT"
 mkdir -p "$OUT/arm64" "$OUT/headers"
 
 echo ">> building darwin/arm64 c-archive"
@@ -103,7 +103,9 @@ fi
 
 echo ">> packaging MihomoCore.xcframework"
 xcodebuild -create-xcframework "${XCARGS[@]}" \
-  -output MihomoCore.xcframework >/dev/null
+  -output "$OUT/MihomoCore.xcframework" >/dev/null
+rm -rf MihomoCore.xcframework
+mv "$OUT/MihomoCore.xcframework" .
 
 echo ">> done: $(pwd)/MihomoCore.xcframework"
 lipo -info "$LIB" 2>/dev/null || true
