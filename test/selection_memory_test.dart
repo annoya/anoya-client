@@ -139,6 +139,29 @@ void main() {
   );
 
   group('what an id no longer names', () {
+    test(
+      'a removed profile cannot select a group with the same name elsewhere',
+      () async {
+        final group = profile('removed', 'old').groups.single;
+        await ProfileStore.saveSelection('removed', group.id);
+        final ctrl = await launch();
+        expect(ctrl.state.active?.id, 'p1');
+        expect(ctrl.state.selectedGroup, isNull);
+        expect(ctrl.state.selectionId, 'p1-a');
+      },
+    );
+
+    test('an empty profile list clears the saved selection', () {
+      final restored = ProfilesState.restore(
+        const [],
+        profileId: 'removed',
+        selectionId: 'removed-a',
+      );
+      expect(restored.activeId, isNull);
+      expect(restored.selectedLocationId, isNull);
+      expect(restored.loading, isFalse);
+    });
+
     test('a configuration that is gone falls back to the first', () async {
       await ProfileStore.saveSelection('p-removed', 'p1-b');
       final ctrl = await launch();

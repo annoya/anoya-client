@@ -300,8 +300,12 @@ no business seeing.
   the routing lookup.
 - `lib/core/profiles/profile_refresh.dart` — merging refreshed profiles and detecting
   changes to the active configuration.
-- `lib/state/profiles/profiles_controller.dart` — the list, the active profile,
-  the connect path, polling.
+- `lib/state/profiles/profiles_state.dart` — the profile list, selection and
+  restoration of the saved profile and server or group.
+- `lib/state/profiles/profiles_controller.dart` — profile updates, the connect
+  path and applying refreshed configurations.
+- `lib/state/profiles/profile_polling.dart` — periodic checks and deferred
+  refreshes during the one-minute gap between background reloads.
 - `lib/features/start_screen.dart` — the two ways in.
 - Tests: `test/profile_refresh_test.dart`, `test/parsers_test.dart`,
   `test/provider_routing_test.dart`, `test/routing_policy_test.dart`,

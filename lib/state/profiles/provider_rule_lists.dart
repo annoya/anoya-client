@@ -37,9 +37,7 @@ extension ProfileRuleLists on Profile {
 final providerRuleListsProvider =
     FutureProvider.family<List<RuleListStatus>, String>((ref, profileId) async {
       final profile = ref.watch(
-        profilesControllerProvider.select(
-          (s) => s.profiles.where((p) => p.id == profileId).firstOrNull,
-        ),
+        profilesControllerProvider.select((s) => s.profileById(profileId)),
       );
       final lists = profile?.visibleRuleLists ?? const <RuleList>[];
       if (lists.isEmpty) return const [];

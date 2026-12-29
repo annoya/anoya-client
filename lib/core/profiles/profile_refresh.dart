@@ -47,10 +47,6 @@ Profile mergeRefreshedProfile(
       .copyWith(subscriptionUrl: updated.subscriptionUrl);
 }
 
-bool offersSelection(Profile profile, String id) => ProxyGroup.isGroupId(id)
-    ? profile.groups.any((g) => g.id == id)
-    : profile.locations.any((l) => l.id == id);
-
 bool activeConfigChanged(Profile before, Profile after, String selectionId) {
   if (_policy(before) != _policy(after)) return true;
   if (jsonEncode(_proxyOf(before, selectionId)) !=

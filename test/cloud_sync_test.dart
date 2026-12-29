@@ -329,6 +329,80 @@ void main() {
     });
   });
 
+  group('applying a received profile', () {
+    test(
+      'a moved subscription refreshes before routing changes are applied',
+      () {
+        final local = Profile(
+          id: 'sub',
+          type: ProfileType.subscription,
+          name: 'Subscription',
+          locations: [],
+          subscriptionUrl: 'https://feed.example/old',
+        );
+        final next = local.copyWith(
+          subscriptionUrl: 'https://feed.example/new',
+          providerRuleListsEnabled: true,
+        );
+        expect(
+          profileSyncAction(local, next, activeId: 'sub'),
+          ProfileSyncAction.refresh,
+        );
+        expect(
+          profileSyncAction(local, next, activeId: 'other'),
+          ProfileSyncAction.refresh,
+        );
+        expect(
+          profileSyncAction(null, next, activeId: null),
+          ProfileSyncAction.refresh,
+        );
+      },
+    );
+
+    test('only enabling lists on the active profile requires a download', () {
+      final local = link('a', 'a.example');
+      final enabled = local.copyWith(providerRuleListsEnabled: true);
+      expect(
+        profileSyncAction(local, enabled, activeId: 'a'),
+        ProfileSyncAction.syncListsAndApply,
+      );
+      expect(
+        profileSyncAction(local, enabled, activeId: 'b'),
+        ProfileSyncAction.none,
+      );
+      expect(
+        profileSyncAction(enabled, local, activeId: 'a'),
+        ProfileSyncAction.applyRouting,
+      );
+    });
+
+    test(
+      'an inactive routing change and an active rename leave the tunnel alone',
+      () async {
+        final first = link('a', 'a.example');
+        final second = link('b', 'b.example');
+        seed(deviceA, [first, second]);
+        final core = _Core(VpnStatus.connected);
+        final container = await open(deviceA, core);
+        final controller = container.read(profilesControllerProvider.notifier);
+        await controller.applyFromCloud({
+          ...await profileRecipe(second),
+          'routing_enabled': true,
+        });
+        await controller.applyFromCloud({
+          ...await profileRecipe(first),
+          'name': 'Renamed',
+        });
+        final state = container.read(profilesControllerProvider);
+        expect(state.active?.name, 'Renamed');
+        expect(state.profileById('b')?.routingEnabled, isTrue);
+        expect(core.reloads, 0);
+        expect(core.disconnects, 0);
+        await close(container);
+      },
+    );
+  });
+
   group('status', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
     final at = DateTime.now().subtract(const Duration(minutes: 2));

@@ -14,6 +14,26 @@ class ProfilesState {
     this.notice,
   });
 
+  factory ProfilesState.restore(
+    List<Profile> profiles, {
+    String? profileId,
+    String? selectionId,
+  }) {
+    final saved = profiles.where((p) => p.id == profileId).firstOrNull;
+    final active = saved ?? profiles.firstOrNull;
+    final canRestore =
+        saved != null &&
+        selectionId != null &&
+        saved.offersSelection(selectionId);
+    return ProfilesState(
+      profiles: profiles,
+      activeId: active?.id,
+      selectedLocationId: canRestore
+          ? selectionId
+          : active?.locations.firstOrNull?.id,
+    );
+  }
+
   final List<Profile> profiles;
   final String? activeId;
   final String? selectedLocationId;
@@ -29,12 +49,18 @@ class ProfilesState {
 
   bool get hasProfiles => profiles.isNotEmpty;
 
-  Profile? get active {
+  Profile? profileById(String? id) {
     for (final p in profiles) {
-      if (p.id == activeId) return p;
+      if (p.id == id) return p;
     }
-    return profiles.isEmpty ? null : profiles.first;
+    return null;
   }
+
+  Profile? get active => profileById(activeId) ?? profiles.firstOrNull;
+
+  List<Profile> profilesReplacing(Profile updated) => [
+    for (final p in profiles) p.id == updated.id ? updated : p,
+  ];
 
   List<Location> get locations => active?.locations ?? const [];
 

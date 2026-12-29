@@ -150,7 +150,10 @@ phone would hot-switch a tunnel running on the Mac.
 
 ## Where It Lives
 
-- `lib/core/cloud_sync.dart` — recipes, sealing, the merge
+- `lib/core/cloud_sync.dart` — recipes, secrets, sealing, the merge and
+  deciding whether a received profile needs a refresh or routing update
+- `lib/state/profiles/profiles_controller.dart` — applying received profiles
+  from iCloud and device transfers
 - `lib/state/cloud_sync_controller.dart` — the switch, the key, applying changes
 - `lib/core/json_file_store.dart` — `saved`, what tells sync a store changed
 - `shared/apple/CloudSyncChannel.swift` — the key-value store bridge

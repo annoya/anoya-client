@@ -185,6 +185,15 @@ Future<Map<String, Object?>> profileRecipe(Profile p) async {
   };
 }
 
+Future<void> saveRecipeSecrets(String id, Map<String, dynamic> recipe) async {
+  if (recipe['token'] case final String token) {
+    await ProfileStore.saveToken(id, token);
+  }
+  if (recipe['amnezia_key'] case final String key) {
+    await ProfileStore.saveAmneziaKey(id, key);
+  }
+}
+
 Profile profileFromRecipe(Map<String, dynamic> recipe, Profile? local) {
   final base = local?.toJson() ?? <String, dynamic>{};
   final fields = [
@@ -206,6 +215,32 @@ Profile profileFromRecipe(Map<String, dynamic> recipe, Profile? local) {
         ...amnezia.cast<String, dynamic>(),
       },
   });
+}
+
+enum ProfileSyncAction { none, refresh, syncListsAndApply, applyRouting }
+
+ProfileSyncAction profileSyncAction(
+  Profile? local,
+  Profile next, {
+  required String? activeId,
+}) {
+  if (next.isRefreshable &&
+      (local == null ||
+          local.serverUrl != next.serverUrl ||
+          local.subscriptionUrl != next.subscriptionUrl)) {
+    return ProfileSyncAction.refresh;
+  }
+  if (local == null || next.id != activeId) return ProfileSyncAction.none;
+  if (next.providerRuleListsEnabled && !local.providerRuleListsEnabled) {
+    return ProfileSyncAction.syncListsAndApply;
+  }
+  if (next.ruleSetId != local.ruleSetId ||
+      next.routingEnabled != local.routingEnabled ||
+      next.providerRoutingEnabled != local.providerRoutingEnabled ||
+      next.providerRuleListsEnabled != local.providerRuleListsEnabled) {
+    return ProfileSyncAction.applyRouting;
+  }
+  return ProfileSyncAction.none;
 }
 
 String canonicalJson(Object? value) => jsonEncode(_sorted(value));

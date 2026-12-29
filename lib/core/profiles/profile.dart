@@ -95,6 +95,10 @@ class Profile {
 
   final AmneziaState? amnezia;
 
+  bool offersSelection(String selectionId) => ProxyGroup.isGroupId(selectionId)
+      ? groups.any((g) => g.id == selectionId)
+      : locations.any((l) => l.id == selectionId);
+
   bool get isSingleServer => type == ProfileType.link || locations.length <= 1;
 
   bool get hasAccount => type == ProfileType.selfhosted;
