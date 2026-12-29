@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -69,26 +70,45 @@ class _StartScreenState extends ConsumerState<StartScreen> {
 
   SubscriptionFormatException? _rejected;
 
-  void _onChanged(String v, {bool complete = false}) {
+  Future<void>? _pendingPreview;
+  int _inputRevision = 0;
+
+  Future<void> _onChanged(String text, {bool complete = false}) {
     _verdictTimer?.cancel();
     setState(() {
-      _detected = detectInput(v);
+      _detected = null;
       _rejected = null;
-      _verdict = complete && _detected == null && v.trim().isNotEmpty
-          ? whyUnusable(v)
-          : null;
+      _verdict = null;
     });
-    if (!complete && _detected == null && v.trim().isNotEmpty) {
+    final pending = _recognize(text, complete, ++_inputRevision);
+    _pendingPreview = pending;
+    return pending;
+  }
+
+  Future<void> _recognize(String text, bool complete, int revision) async {
+    if (text.isEmpty) return;
+    if (text.length > kMaxInlineInputChars && _pendingPreview != null) {
+      await _pendingPreview;
+      if (!mounted || revision != _inputRevision) return;
+    }
+    final preview = await previewInput(text);
+    if (!mounted || revision != _inputRevision) return;
+    setState(() {
+      _detected = preview.detected;
+      if (complete) _verdict = preview.refusal;
+    });
+    if (!complete && preview.refusal != null) {
       _verdictTimer = Timer(_verdictDelay, () {
-        if (!mounted || _input.text != v) return;
-        setState(() => _verdict = whyUnusable(v));
+        if (!mounted || revision != _inputRevision) return;
+        setState(() => _verdict = preview.refusal);
       });
     }
   }
 
   Future<void> _paste() async {
+    final revision = _inputRevision;
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
-    if (!mounted) return;
+    if (!mounted || _busy || revision != _inputRevision) return;
     if (text == null || text.isEmpty) {
       showToast(context, context.l10n.startClipboardEmpty);
       return;
@@ -156,6 +176,14 @@ class _StartScreenState extends ConsumerState<StartScreen> {
   }
 
   Future<void> _continue() async {
+    final pending = _pendingPreview;
+    await pending;
+    if (!mounted ||
+        _busy ||
+        pending != _pendingPreview ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
     final t = _input.text.trim();
     final d = _detected;
     if (d == null) return;
@@ -214,7 +242,7 @@ class _StartScreenState extends ConsumerState<StartScreen> {
     final file = await openFile();
     if (file == null) return false;
     await _ctrl.addFromText(
-      utf8.decode(file.bytes),
+      await compute(utf8.decode, file.bytes),
       name: file.name,
       consent: _consent,
     );

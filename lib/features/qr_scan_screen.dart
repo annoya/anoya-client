@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart' show FlashMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_zxing/flutter_zxing.dart';
@@ -21,7 +23,7 @@ class QrScanScreen extends StatefulWidget {
     this.photos = true,
   });
 
-  final String? Function(String text) refuse;
+  final FutureOr<String?> Function(String text) refuse;
 
   final String? title;
 
@@ -31,10 +33,12 @@ class QrScanScreen extends StatefulWidget {
 
   final bool photos;
 
-  static String? refuseUnlessConnection(String text) =>
-      detectInput(text) != null
-      ? null
-      : whyUnusable(text) ?? L10n.current.importUnusableNotALink;
+  static Future<String?> refuseUnlessConnection(String text) async {
+    final preview = await previewInput(text);
+    return preview.detected != null
+        ? null
+        : preview.refusal ?? L10n.current.importUnusableNotALink;
+  }
 
   @override
   State<QrScanScreen> createState() => _QrScanScreenState();
@@ -49,7 +53,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
   String? _refusal;
   bool _done = false;
 
-  void _onCode(Code code) {
+  Future<void> _onCode(Code code) async {
     final raw = code.text;
     if (_done || !mounted || raw == null || raw.trim().isEmpty) return;
     switch (_reader.read(raw)) {
@@ -59,12 +63,17 @@ class _QrScanScreenState extends State<QrScanScreen> {
           _refusal = null;
         });
       case QrText(:final text):
-        final refusal = widget.refuse(text);
+        _done = true;
+        final refusal = await widget.refuse(text);
+        if (!mounted || ModalRoute.isCurrentOf(context) == false) {
+          _done = false;
+          return;
+        }
         if (refusal == null) {
-          _done = true;
           Navigator.of(context).pop(text);
           return;
         }
+        _done = false;
         setState(() {
           _parts = null;
           _refusal = refusal;
@@ -114,7 +123,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
       showToast(context, context.l10n.qrNoCodeInImage);
       return;
     }
-    _onCode(code);
+    await _onCode(code);
   }
 
   @override

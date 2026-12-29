@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:anoya/core/ds.dart';
+import 'package:anoya/core/parsers/subscription.dart';
 import 'package:anoya/core/platform_support.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/features/qr_scan_screen.dart';
@@ -47,6 +51,77 @@ void main() {
     await tester.pump();
     expect(chip('server · Tokyo'), findsOneWidget);
     expect(chip('Can’t use this'), findsNothing);
+  });
+
+  final large = List.generate(
+    300,
+    (i) => 'vless://uuid@node.example:443#Server$i',
+  ).join('\n');
+
+  test(
+    'large imports run off the UI isolate and short links stay local',
+    () async {
+      final current = Isolate.current.controlPort;
+      expect(
+        await parseImportInput('https://panel.example', _parserPort),
+        current,
+      );
+      expect(await parseImportInput(large, _parserPort), isNot(current));
+    },
+  );
+
+  test('large previews use the active language, including refusals', () async {
+    final original = L10n.current;
+    addTearDown(() => L10n.current = original);
+    L10n.current = lookupAppLocalizations(const Locale('ru'));
+    final result = await previewInput(large);
+    expect(result.detected?.kind, InputKind.subscriptionText);
+    expect(
+      result.detected?.label,
+      L10n.current.importDetectedSubscriptionText(300),
+    );
+    expect(result.refusal, isNull);
+    final bad = 'snell://'.padRight(5000, 'a');
+    expect(await QrScanScreen.refuseUnlessConnection(bad), whyUnusable(bad));
+  });
+
+  testWidgets('a large preview cannot replace a newer link', (tester) async {
+    await pump(tester);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final changed = field.onChanged! as Future<void> Function(String);
+    await tester.runAsync(() async {
+      field.controller!.text = large;
+      final first = changed(large);
+      const next = 'vless://uuid@node.example:443#Tokyo';
+      field.controller!.text = next;
+      await changed(next);
+      await first;
+    });
+    await tester.pump();
+    expect(chip('server · Tokyo'), findsOneWidget);
+    expect(chip('300 servers'), findsNothing);
+  });
+
+  testWidgets('returning to the same text ignores the old paste verdict', (
+    tester,
+  ) async {
+    await pump(tester);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final changed =
+        field.onChanged! as Future<void> Function(String, {bool complete});
+    const text = 'snell://a:b@h.example:443';
+    field.controller!.text = text;
+    final first = changed(text, complete: true);
+    field.controller!.clear();
+    final cleared = changed('');
+    field.controller!.text = text;
+    await changed(text);
+    await cleared;
+    await first;
+    await tester.pump();
+    expect(chip('Can’t use this'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(chip('Can’t use this'), findsOneWidget);
   });
 
   testWidgets('a refusal waits for the typing to stop, then says why', (
@@ -115,6 +190,31 @@ void main() {
     }
 
     Finder button() => find.byTooltip('Paste');
+
+    testWidgets('late clipboard data does not replace newer typing', (
+      tester,
+    ) async {
+      final result = Completer<Map<String, String>>();
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') return result.future;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await pump(tester);
+      await tester.tap(button());
+      const link = 'vless://uuid@node.example:443#Tokyo';
+      await tester.enterText(find.byType(TextField), link);
+      result.complete({'text': 'https://old.example/sub'});
+      await tester.pump();
+      expect(chip('server · Tokyo'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        link,
+      );
+    });
 
     testWidgets('replaces what was typed and recognises it at once', (
       tester,
@@ -257,3 +357,5 @@ void main() {
     expect(chip('Can’t use this'), findsNothing);
   });
 }
+
+SendPort _parserPort(String _) => Isolate.current.controlPort;

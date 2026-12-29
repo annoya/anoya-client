@@ -15,6 +15,7 @@ import '../core/effective_config.dart';
 import '../core/geo_store.dart';
 import '../core/log.dart';
 import '../core/norm_config.dart';
+import '../core/parsers/subscription.dart' show parseImportInput;
 import '../core/profile.dart';
 import '../core/profile_import.dart';
 import '../core/profile_store.dart';
@@ -135,7 +136,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     String text, {
     String? name,
     ListConsent? consent,
-  }) async => parseAmneziaVpnKey(text) != null
+  }) async => await parseImportInput(text, parseAmneziaVpnKey) != null
       ? addAmneziaKey(text)
       : _appendWithMode(await importText(text, name: name), consent);
 

@@ -172,6 +172,36 @@ class DetectedInput {
   final String label;
 }
 
+typedef InputPreview = ({DetectedInput? detected, String? refusal});
+
+const kMaxInlineInputChars = 4096;
+
+Future<T> parseImportInput<T>(String text, T Function(String) parse) async {
+  if (text.length <= kMaxInlineInputChars) return parse(text);
+  final l10n = L10n.current;
+  return Isolate.run(() {
+    L10n.current = l10n;
+    return parse(text);
+  });
+}
+
+Future<InputPreview> previewInput(String text) async {
+  try {
+    return await parseImportInput(text, _preview);
+  } catch (error) {
+    Log.e('input preview failed', error.runtimeType);
+    return (detected: null, refusal: L10n.current.importUnusableNotALink);
+  }
+}
+
+InputPreview _preview(String text) {
+  final detected = detectInput(text);
+  return (
+    detected: detected,
+    refusal: detected == null ? whyUnusable(text) : null,
+  );
+}
+
 DetectedInput? detectInput(String raw) {
   final t = raw.trim();
   if (t.isEmpty) return null;

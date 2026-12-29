@@ -129,7 +129,7 @@ Future<Profile> importText(String text, {String? name}) async {
 }
 
 Future<Profile> importAmneziaKey(String text) async {
-  final key = parseAmneziaVpnKey(text);
+  final key = await parseImportInput(text, parseAmneziaVpnKey);
   if (key == null) {
     throw AppErrorException(
       AppError(
