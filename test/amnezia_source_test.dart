@@ -12,8 +12,8 @@ import 'package:anoya/core/amnezia/amnezia_source.dart';
 import 'package:anoya/core/amnezia/vpn_key.dart';
 import 'package:anoya/core/amnezia/gateway.dart';
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/profile.dart';
-import 'package:anoya/core/profile_store.dart';
+import 'package:anoya/core/profiles/profile.dart';
+import 'package:anoya/core/profiles/profile_store.dart';
 import 'package:anoya/features/config/config_parts.dart';
 
 void main() {

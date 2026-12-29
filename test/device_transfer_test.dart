@@ -9,13 +9,13 @@ import 'package:anoya/core/device_transfer.dart';
 import 'package:anoya/core/json_file_store.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/on_demand.dart';
-import 'package:anoya/core/profile.dart';
-import 'package:anoya/core/profile_store.dart';
+import 'package:anoya/core/profiles/profile.dart';
+import 'package:anoya/core/profiles/profile_store.dart';
 import 'package:anoya/core/routing_prefs.dart';
 import 'package:anoya/core/rule_set.dart';
 import 'package:anoya/core/vpn_core.dart';
 import 'package:anoya/state/on_demand_controller.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
 import 'package:anoya/state/transfer_inbox.dart';
 

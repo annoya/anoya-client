@@ -2,14 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ds.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import '../../core/rule_list_store.dart';
 import '../../core/theme.dart';
 import '../../l10n/l10n.dart';
-import '../../state/profiles_controller.dart';
+import '../../state/profiles/profiles_controller.dart';
 import '../policy_origin.dart';
 import '../managed_policy_screen.dart';
-import '../../state/provider_rule_lists.dart';
+import '../../state/profiles/provider_rule_lists.dart';
 
 class ProviderRoutingCard extends ConsumerStatefulWidget {
   const ProviderRoutingCard({super.key, required this.profile});

@@ -1,6 +1,6 @@
-import 'amnezia/amnezia_account.dart';
-import 'clash_plan.dart';
-import 'norm_config.dart';
+import '../amnezia/amnezia_account.dart';
+import '../clash_plan.dart';
+import '../norm_config.dart';
 import 'subscription_info.dart';
 
 enum ProfileType { selfhosted, amnezia, subscription, link }

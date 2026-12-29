@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:anoya/core/profile.dart';
-import 'package:anoya/core/subscription_info.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/core/profiles/profile.dart';
+import 'package:anoya/core/profiles/subscription_info.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 
 void main() {
   test('a plan with a quota and an end date', () {

@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_error.dart';
 import '../core/ds.dart';
 import '../core/log.dart';
-import '../core/profile.dart';
+import '../core/profiles/profile.dart';
 import '../core/theme.dart';
 import '../l10n/l10n.dart';
-import '../state/profiles_controller.dart';
+import '../state/profiles/profiles_controller.dart';
 
 class RefreshButton extends ConsumerStatefulWidget {
   const RefreshButton({

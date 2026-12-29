@@ -1,15 +1,15 @@
 import 'package:http/http.dart' as http;
 
-import '../api/api_client.dart';
-import 'amnezia/amnezia_source.dart';
-import 'app_error.dart';
-import 'log.dart';
+import '../../api/api_client.dart';
+import '../amnezia/amnezia_source.dart';
+import '../app_error.dart';
+import '../log.dart';
 import 'profile.dart';
 import 'profile_store.dart';
-import 'rule_list_store.dart';
-import 'norm_config.dart';
-import 'parsers/clash_config.dart';
-import 'parsers/subscription.dart';
+import '../rule_list_store.dart';
+import '../norm_config.dart';
+import '../parsers/clash_config.dart';
+import '../parsers/subscription.dart';
 import 'subscription_fetch.dart';
 
 sealed class ConfigSource {

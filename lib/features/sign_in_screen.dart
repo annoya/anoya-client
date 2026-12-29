@@ -9,7 +9,7 @@ import '../core/oidc_login.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
 import '../l10n/l10n.dart';
-import '../state/profiles_controller.dart';
+import '../state/profiles/profiles_controller.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key, this.initialServer});

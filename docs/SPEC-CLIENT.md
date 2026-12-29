@@ -388,7 +388,7 @@ subscription shows a server picker but no account; only a self-hosted one can be
 told by its server that it may no longer connect.
 
 The differences live in a sealed `ConfigSource` hierarchy
-(`lib/core/config_source.dart`), so the controller orchestrates
+(`lib/core/profiles/config_source.dart`), so the controller orchestrates
 generically and adding a fourth domain is a subclass plus one `switch` arm.
 Favourites are stored per profile, keyed `profileId/locationId`.
 

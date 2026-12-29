@@ -5,11 +5,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_error.dart';
 import '../../core/ds.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../../l10n/l10n.dart';
-import '../../state/profiles_controller.dart';
+import '../../state/profiles/profiles_controller.dart';
 
 export 'device_section.dart';
 export 'names_section.dart';

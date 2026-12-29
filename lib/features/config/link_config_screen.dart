@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ds.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import 'config_parts.dart';
 
 class LinkConfigScreen extends ConsumerWidget {

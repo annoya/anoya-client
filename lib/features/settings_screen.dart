@@ -16,7 +16,7 @@ import '../state/cloud_sync_controller.dart';
 import '../state/excluded_apps_controller.dart';
 import '../state/connection_check_controller.dart';
 import '../state/on_demand_controller.dart';
-import '../state/profiles_controller.dart';
+import '../state/profiles/profiles_controller.dart';
 import '../state/providers.dart';
 import '../core/platform_support.dart';
 import 'about_screen.dart';

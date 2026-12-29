@@ -16,7 +16,7 @@ import 'state/cloud_sync_controller.dart';
 import 'state/desktop_notices.dart';
 import 'state/launch_action.dart';
 import 'state/menu_bar_controller.dart';
-import 'state/profiles_controller.dart';
+import 'state/profiles/profiles_controller.dart';
 import 'state/providers.dart';
 
 class VpnApp extends ConsumerStatefulWidget {

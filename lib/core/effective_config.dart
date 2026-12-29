@@ -6,7 +6,7 @@ import 'geosite_index.dart';
 import 'log.dart';
 import 'norm_config.dart';
 import 'platform_support.dart';
-import 'profile.dart';
+import 'profiles/profile.dart';
 import 'routing_policy.dart';
 import 'routing_prefs.dart';
 import 'rule_set.dart';

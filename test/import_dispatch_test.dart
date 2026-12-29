@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 
 void main() {
   String premiumKey() {

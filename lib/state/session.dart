@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/vpn_core.dart';
-import 'profiles_controller.dart';
+import 'profiles/profiles_controller.dart';
 import 'providers.dart';
 
 class SessionState {

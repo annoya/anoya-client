@@ -1,6 +1,6 @@
-import '../core/app_error.dart';
-import '../core/norm_config.dart';
-import '../core/profile.dart';
+import '../../core/app_error.dart';
+import '../../core/norm_config.dart';
+import '../../core/profiles/profile.dart';
 
 class ProfilesState {
   const ProfilesState({

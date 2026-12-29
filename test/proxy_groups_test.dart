@@ -4,7 +4,7 @@ import 'package:yaml/yaml.dart';
 import 'package:anoya/core/mihomo_tun_config.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/subscription.dart';
-import 'package:anoya/core/subscription_fetch.dart';
+import 'package:anoya/core/profiles/subscription_fetch.dart';
 
 void main() {
   const body = '''

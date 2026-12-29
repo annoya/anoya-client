@@ -293,7 +293,7 @@ never gave it to the tunnel" can be told apart from "it went out both ways".
   dials on Apple.
 - `shared/apple/PacketTunnelProvider.swift` — `applyNetworkSettings`
   (start only) and the `reload:` handler.
-- `lib/state/profiles_controller.dart` — `_applySelection`, and
+- `lib/state/profiles/profiles_controller.dart` — `_applySelection`, and
   `maybeReapply` (the background poll takes the same reload-only path).
 - `lib/core/mihomo_tun_config.dart` — identical `tun`/`dns` sections,
   `disable-icmp-forwarding`, `store-fake-ip`, `ipv6`.

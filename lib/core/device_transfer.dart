@@ -8,7 +8,7 @@ import 'package:cryptography/cryptography.dart';
 import 'cloud_sync.dart';
 import 'connection_check.dart';
 import 'log.dart';
-import 'profile_store.dart';
+import 'profiles/profile_store.dart';
 import 'routing_prefs.dart';
 import 'rule_set.dart';
 

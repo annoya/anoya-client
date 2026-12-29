@@ -212,7 +212,7 @@ disabled with the reason costs one line and answers the question.
 ## Where It Lives
 
 - `lib/core/rule_set.dart` — sets, storage, the built-in Default.
-- `lib/core/profile.dart` — `ruleSetId`, `routingEnabled`.
+- `lib/core/profiles/profile.dart` — `ruleSetId`, `routingEnabled`.
 - `lib/core/effective_config.dart` — `buildNormConfig`: the policy in
   force, geo gating, platform gating, LAN rules.
 - `lib/core/routing_prefs.dart` — device-level prefs and LAN rules.

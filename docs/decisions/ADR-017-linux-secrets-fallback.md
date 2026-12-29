@@ -75,6 +75,6 @@ Looks like encryption and protects nothing. Rejected.
 
 ## Where It Lives
 
-- `lib/core/secret_store.dart`, `lib/core/profile_store.dart`
+- `lib/core/secret_store.dart`, `lib/core/profiles/profile_store.dart`
 - `lib/app.dart` — the toast
 - `test/secret_store_test.dart`

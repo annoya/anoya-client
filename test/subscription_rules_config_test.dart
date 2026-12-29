@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anoya/core/effective_config.dart';
 import 'package:anoya/core/parsers/subscription.dart';
-import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/profiles/profile.dart';
 
 const _body = r'''
 proxies:

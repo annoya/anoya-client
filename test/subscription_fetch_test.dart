@@ -7,7 +7,7 @@ import 'package:http/testing.dart';
 
 import 'package:anoya/core/app_error.dart';
 import 'package:anoya/core/device_identity.dart';
-import 'package:anoya/core/subscription_fetch.dart';
+import 'package:anoya/core/profiles/subscription_fetch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

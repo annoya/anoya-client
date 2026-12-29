@@ -6,7 +6,7 @@ import 'package:http/testing.dart';
 
 import 'package:anoya/core/app_error.dart';
 import 'package:anoya/core/clash_plan.dart';
-import 'package:anoya/core/config_source.dart';
+import 'package:anoya/core/profiles/config_source.dart';
 import 'package:anoya/core/log.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/share_link.dart';

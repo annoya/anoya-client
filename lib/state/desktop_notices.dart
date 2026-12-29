@@ -7,7 +7,7 @@ import '../core/log.dart';
 import '../core/network_extension_core.dart';
 import '../core/tunnel_notice.dart';
 import 'launch_action.dart';
-import 'profiles_controller.dart';
+import 'profiles/profiles_controller.dart';
 
 const kNoticeSilent = 'silent';
 const kNoticeAnswers = 'answers';

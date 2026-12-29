@@ -120,8 +120,10 @@ drops transports (Swaga, xhttp) shows fewer servers than its Xray rendering.
 - `lib/core/parsers/clash_config.dart` — `_plan`, the filter.
 - `lib/core/mihomo_tun_config.dart` — `_planParts`.
 - `lib/core/effective_config.dart` — mode selection.
-- `lib/core/subscription_fetch.dart` — rendering order.
-- `lib/state/profiles_controller.dart` — `withModeChosen`,
-  `setSubscriptionRules`, `setGroupChoice`, `_completeLists`.
+- `lib/core/profiles/subscription_fetch.dart` — rendering order.
+- `lib/state/profiles/profiles_controller.dart` — `withModeChosen`,
+  `setSubscriptionRules`, `setGroupChoice`, retrying pending list updates.
+- `lib/state/profiles/provider_rule_lists.dart` — list selection, revision checks and
+  downloading missing lists once the tunnel is up.
 - `lib/features/config/proxy_groups_screen.dart`,
   `subscription_mode.dart`, `subscription_rules_card.dart`.

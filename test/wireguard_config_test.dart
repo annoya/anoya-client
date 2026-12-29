@@ -6,7 +6,7 @@ import 'package:yaml/yaml.dart';
 import 'package:anoya/core/mihomo_tun_config.dart';
 import 'package:anoya/core/parsers/share_link.dart';
 import 'package:anoya/core/parsers/subscription.dart';
-import 'package:anoya/core/profile_import.dart';
+import 'package:anoya/core/profiles/profile_import.dart';
 import 'package:anoya/core/app_error.dart';
 
 const _priv = 'cGVlci1wcml2YXRlLWtleS0zMi1ieXRlcy1sb25nISE=';

@@ -6,14 +6,14 @@ import 'package:anoya/core/favorites.dart';
 import 'package:anoya/state/favorites_controller.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/on_demand.dart';
-import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/core/vpn_core.dart';
 import 'package:anoya/features/home_screen.dart';
 import 'package:anoya/core/cat_sprite.dart';
 import 'package:anoya/features/start_screen.dart';
 import 'package:anoya/state/on_demand_controller.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
 import 'package:anoya/l10n/l10n.dart';
 

@@ -11,7 +11,7 @@ import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/provider_routing.dart';
 import 'package:anoya/core/rule_set.dart';
 import 'package:anoya/core/rule_set_transfer.dart';
-import 'package:anoya/core/subscription_fetch.dart';
+import 'package:anoya/core/profiles/subscription_fetch.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -10,7 +10,7 @@ import '../core/rule_set.dart';
 import '../core/ui.dart';
 import '../core/vpn_core.dart';
 import '../l10n/l10n.dart';
-import '../state/profiles_controller.dart';
+import '../state/profiles/profiles_controller.dart';
 import '../state/providers.dart';
 import '../state/session.dart';
 import 'config/config_parts.dart';

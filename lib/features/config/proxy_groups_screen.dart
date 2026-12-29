@@ -6,14 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/clash_plan.dart';
 import '../../core/country_flag.dart';
 import '../../core/ds.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import '../../core/rule_list_store.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../../l10n/l10n.dart';
-import '../../state/plan_group_member.dart';
-import '../../state/profiles_controller.dart';
-import '../../state/provider_rule_lists.dart';
+import '../../state/profiles/plan_group_member.dart';
+import '../../state/profiles/profiles_controller.dart';
+import '../../state/profiles/provider_rule_lists.dart';
 import '../home_widgets.dart';
 import 'provider_routing_card.dart';
 

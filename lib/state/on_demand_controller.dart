@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/log.dart';
 import '../core/on_demand.dart';
 import '../l10n/l10n.dart';
-import 'profiles_controller.dart';
+import 'profiles/profiles_controller.dart';
 import 'providers.dart';
 import 'ready_gate.dart';
 

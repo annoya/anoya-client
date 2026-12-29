@@ -5,10 +5,10 @@ import '../core/dns_plan.dart';
 import '../core/ds.dart';
 import '../core/mihomo_tun_config.dart';
 import '../core/norm_config.dart';
-import '../core/profile.dart';
+import '../core/profiles/profile.dart';
 import '../core/theme.dart';
 import '../l10n/l10n.dart';
-import '../state/profiles_controller.dart';
+import '../state/profiles/profiles_controller.dart';
 import '../state/providers.dart';
 
 class DnsScreen extends ConsumerWidget {

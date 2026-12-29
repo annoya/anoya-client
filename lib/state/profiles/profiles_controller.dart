@@ -4,34 +4,37 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../api/api_client.dart';
-import '../core/amnezia/amnezia_source.dart';
-import '../core/amnezia/vpn_key.dart';
-import '../core/amnezia/gateway.dart';
-import '../core/app_error.dart';
-import '../core/cloud_sync.dart';
-import '../core/config_source.dart';
-import '../core/effective_config.dart';
-import '../core/geo_store.dart';
-import '../core/log.dart';
-import '../core/norm_config.dart';
-import '../core/parsers/subscription.dart' show parseImportInput;
-import '../core/profile.dart';
-import '../core/profile_import.dart';
-import '../core/profile_store.dart';
-import '../core/routing_prefs.dart';
-import '../core/rule_list_store.dart';
-import '../core/vpn_core.dart';
-import '../l10n/l10n.dart';
-import 'favorites_controller.dart';
-import 'on_demand_controller.dart';
+import '../../api/api_client.dart';
+import '../../core/amnezia/amnezia_renewal.dart';
+import '../../core/amnezia/amnezia_source.dart';
+import '../../core/amnezia/vpn_key.dart';
+import '../../core/amnezia/gateway.dart';
+import '../../core/app_error.dart';
+import '../../core/cloud_sync.dart';
+import '../../core/profiles/config_source.dart';
+import '../../core/effective_config.dart';
+import '../../core/geo_store.dart';
+import '../../core/log.dart';
+import '../../core/norm_config.dart';
+import '../../core/parsers/subscription.dart' show parseImportInput;
+import '../../core/profiles/profile.dart';
+import '../../core/profiles/profile_import.dart';
+import '../../core/profiles/profile_refresh.dart';
+import '../../core/profiles/profile_store.dart';
+import '../../core/routing_prefs.dart';
+import '../../core/rule_list_store.dart';
+import '../../core/vpn_core.dart';
+import '../../l10n/l10n.dart';
+import '../favorites_controller.dart';
+import '../on_demand_controller.dart';
 import 'profiles_state.dart';
 import 'provider_rule_lists.dart';
-import 'providers.dart';
-import 'ready_gate.dart';
-import 'routing_status.dart';
+import '../providers.dart';
+import '../ready_gate.dart';
+import '../routing_status.dart';
 
 export 'profiles_state.dart';
+export 'provider_rule_lists.dart' show kListsWaitForTunnel;
 
 const kConfigPollInterval = kMinRefreshGap;
 
@@ -39,12 +42,11 @@ const kReapplyMinGap = Duration(minutes: 1);
 
 const kTunnelStartGrace = Duration(seconds: 3);
 
-const kListsWaitForTunnel = Duration(seconds: 30);
-
 class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
-  Timer? _renewalTimer;
-  Future<void>? _renewal;
-  (String, String)? _renewing;
+  late final _renewal = AmneziaRenewal(
+    onDue: syncTunnelConfig,
+    apply: _applyRenewal,
+  );
   Timer? _timer;
   DateTime _lastReapply = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -58,8 +60,10 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     _timer = Timer.periodic(kConfigPollInterval, (_) => _poll());
     ref.onDispose(() => _timer?.cancel());
     ref.onDispose(() => _deferredPoll?.cancel());
-    listenSelf((_, next) => _scheduleRenewal(next));
-    ref.onDispose(() => _renewalTimer?.cancel());
+    listenSelf((_, next) {
+      _renewal.schedule(next.active?.amnezia?.expiries[next.selectionId]);
+    });
+    ref.onDispose(_renewal.dispose);
     _watchForSilentFailures();
     _syncOnTunnelInputs();
     _rememberSelection();
@@ -106,10 +110,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
 
   static String? _knownSelection(Profile? p, String? id) {
     if (p == null || id == null) return null;
-    if (ProxyGroup.isGroupId(id)) {
-      return p.groups.any((g) => g.id == id) ? id : null;
-    }
-    return p.locations.any((l) => l.id == id) ? id : null;
+    return offersSelection(p, id) ? id : null;
   }
 
   Future<void> addSelfhosted(
@@ -172,34 +173,6 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       selectedLocationId: _firstLocation(p),
     );
     await syncTunnelConfig();
-  }
-
-  void _scheduleRenewal(ProfilesState next) {
-    _renewalTimer?.cancel();
-    final expiry = next.active?.amnezia?.expiries[next.selectionId];
-    if (expiry == null) return;
-    final delay = expiry
-        .subtract(kAmneziaExpiryMargin)
-        .difference(DateTime.now());
-    _renewalTimer = Timer(
-      delay.isNegative ? kReapplyMinGap : delay,
-      syncTunnelConfig,
-    );
-  }
-
-  Future<void> _renewServer(Profile p, String selection) {
-    final key = (p.id, selection);
-    if (_renewing == key) return _renewal!;
-    _renewing = key;
-    final future = _applyRenewal(p, selection);
-    _renewal = future;
-    return future.whenComplete(() {
-      if (_renewal == future) {
-        _renewal = null;
-        _renewing = null;
-        if (ref.mounted) _scheduleRenewal(state);
-      }
-    });
   }
 
   @visibleForTesting
@@ -347,7 +320,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
     if (local == null || id != state.active?.id) return;
     if (next.providerRuleListsEnabled && !local.providerRuleListsEnabled) {
-      await RuleListStore.sync(_listsOf(next));
+      await RuleListStore.sync(next.allRuleLists);
       ref.invalidate(providerRuleListsProvider(id));
       await _applySelection(
         undo: state.copyWith(
@@ -480,49 +453,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   }
 
   @visibleForTesting
-  static Profile mergeRefreshed(
-    Profile current,
-    Profile updated, {
-    String? liveSelection,
-  }) {
-    final missingGroup =
-        liveSelection != null &&
-            updated.groups.every((g) => g.id != liveSelection)
-        ? current.groups.where((g) => g.id == liveSelection).firstOrNull
-        : null;
-    final keep = {liveSelection, ...?missingGroup?.members};
-    final available = {for (final l in updated.locations) l.id};
-    return current
-        .withBundle(
-          locations: [
-            ...updated.locations,
-            for (final l in current.locations)
-              if (keep.contains(l.id) && !available.contains(l.id)) l,
-          ],
-          account: updated.account,
-          routing: updated.routing,
-          dns: updated.dns,
-          deviceLimitActive: updated.deviceLimitActive,
-          deviceLimitReached: updated.deviceLimitReached,
-          unsupportedServers: updated.unsupportedServers,
-          groups: [...updated.groups, ?missingGroup],
-          plan: updated.plan,
-          providerRouting: updated.providerRouting,
-          providerRoutingSkipped: updated.providerRoutingSkipped,
-          providerRoutingProbed: updated.providerRoutingProbed,
-          providerInfo: updated.providerInfo,
-          usedFallback: updated.usedFallback,
-          rendering: updated.rendering,
-          renderingProbed: updated.renderingProbed,
-          refreshedAt: updated.refreshedAt ?? DateTime.now(),
-          amnezia: updated.amnezia == null
-              ? current.amnezia
-              : (current.amnezia ?? updated.amnezia!).copyWith(
-                  account: updated.amnezia!.account,
-                ),
-        )
-        .copyWith(subscriptionUrl: updated.subscriptionUrl);
-  }
+  static const mergeRefreshed = mergeRefreshedProfile;
 
   final _refreshes = <String, Future<Profile>>{};
 
@@ -537,11 +468,10 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await ready;
     final p = _byId(id);
     if (p == null) throw StateError('unknown profile $id');
-    final lists = _activeLists(p);
-    final priorRevision = await _listRevision(lists);
+    final priorRevision = await p.activeRuleListRevision();
     final updated = await configSourceFor(p).refresh();
     if (identical(updated, p)) return p;
-    if (priorRevision != await _listRevision(_activeLists(updated))) {
+    if (priorRevision != await updated.activeRuleListRevision()) {
       _pendingLists.add(id);
     }
     final current = _byId(id);
@@ -569,7 +499,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
     _pendingLists.remove(id);
     await _replace(merged);
-    await RuleListStore.prune(_liveRuleLists());
+    await RuleListStore.prune(state.profiles.expand((p) => p.allRuleLists));
     if (id == state.activeId &&
         (!live || current.type == ProfileType.amnezia)) {
       await syncTunnelConfig();
@@ -643,7 +573,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     final p = _byId(profileId);
     if (p == null) return;
     if (enabled) {
-      await RuleListStore.sync(_listsOf(p));
+      await RuleListStore.sync(p.allRuleLists);
       ref.invalidate(providerRuleListsProvider(profileId));
     }
     await _updateRouting(
@@ -652,36 +582,23 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     );
   }
 
-  static List<RuleList> _activeLists(Profile p) {
-    if (!p.providerRuleListsEnabled) return const [];
-    if (p.usesSubscriptionRules) return p.plan!.lists;
-    if (p.routing != null || !p.providerRoutingEnabled) return const [];
-    return p.providerRouting?.lists ?? const [];
-  }
-
-  static Future<String> _listRevision(List<RuleList> lists) async {
-    if (lists.isEmpty) return '';
-    return RuleListStore.revision(await RuleListStore.availablePaths(lists));
-  }
-
   final _pendingLists = <String>{};
 
   Future<List<RuleListStatus>> syncRuleLists(String profileId) async {
     await ready;
     final profile = _byId(profileId);
     if (profile == null) return const [];
-    final lists = _listsOf(profile);
+    final lists = profile.allRuleLists;
     if (lists.isEmpty) return const [];
-    final activeLists = _activeLists(profile);
-    final before = await _listRevision(activeLists);
+    final before = await profile.activeRuleListRevision();
     final status = await RuleListStore.sync(lists);
     ref.invalidate(providerRuleListsProvider(profileId));
-    final changed = before != await _listRevision(activeLists);
+    final changed = before != await profile.activeRuleListRevision();
     final p = state.active;
     if (p != null &&
         p.id == profileId &&
         state.activeId == profileId &&
-        _activeLists(p).isNotEmpty &&
+        p.activeRuleLists.isNotEmpty &&
         (_pendingLists.contains(profileId) || changed)) {
       _pendingLists.add(profileId);
       await _applySelection();
@@ -693,36 +610,6 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
     return status;
   }
-
-  Future<void> _completeLists(String profileId, VpnCore core) async {
-    final lists = _byId(profileId)?.plan?.lists ?? const <RuleList>[];
-    if (lists.isEmpty) return;
-    final missing = (await RuleListStore.status(
-      lists,
-    )).where((s) => !s.available).length;
-    if (missing == 0) return;
-    if (core.status != VpnStatus.connected) {
-      final up = await core
-          .statusStream()
-          .firstWhere(
-            (s) => s == VpnStatus.connected || s == VpnStatus.disconnected,
-          )
-          .timeout(
-            kListsWaitForTunnel,
-            onTimeout: () => VpnStatus.disconnected,
-          );
-      if (up != VpnStatus.connected) return;
-    }
-    Log.i('rule lists: $missing missing, downloading with the tunnel up');
-    await syncRuleLists(profileId);
-  }
-
-  Iterable<RuleList> _liveRuleLists() => state.profiles.expand(_listsOf);
-
-  static List<RuleList> _listsOf(Profile? p) => [
-    ...?p?.providerRouting?.lists,
-    ...?p?.plan?.lists,
-  ];
 
   Future<void> _updateRouting(
     String profileId,
@@ -807,7 +694,9 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       _lastReapply = DateTime.now();
       _deferredPoll?.cancel();
       await ref.read(onDemandProvider.notifier).onConnected();
-      if (p.usesSubscriptionRules) unawaited(_completeLists(p.id, core));
+      if (p.usesSubscriptionRules) {
+        unawaited(syncMissingPlanLists(_byId(p.id), core, syncRuleLists));
+      }
     } catch (e) {
       if (cancelled()) return;
       Log.e('connect failed', '$e');
@@ -945,7 +834,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       if (p.type == ProfileType.amnezia &&
           !AmneziaSource(p).isFresh(selection)) {
         if (!state.switching && !state.preparing) {
-          await _renewServer(p, selection);
+          await _renewal.renew(p, selection);
         }
         return;
       }
@@ -1000,36 +889,12 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
     final locId = state.selectionId;
     if (locId == null) return false;
-    final gone =
-        !after.usesSubscriptionRules &&
-        (ProxyGroup.isGroupId(locId)
-            ? after.groups.every((g) => g.id != locId)
-            : after.locations.every((l) => l.id != locId));
-    if (gone) {
+    if (!after.usesSubscriptionRules && !offersSelection(after, locId)) {
       Log.i('poll: connected server no longer offered — tunnel left running');
       return false;
     }
 
-    String policy(Profile p) => jsonEncode([
-      p.dns,
-      p.usesSubscriptionRules,
-      if (!p.usesSubscriptionRules)
-        (p.routing ?? (p.providerRoutingEnabled ? p.providerRouting : null))
-            ?.toJson(),
-    ]);
-    final routingDiff = policy(before) != policy(after);
-    final proxyDiff =
-        jsonEncode(_proxyOf(before, locId)) !=
-        jsonEncode(_proxyOf(after, locId));
-    final planDiff =
-        after.usesSubscriptionRules &&
-        (jsonEncode(before.plan?.toJson()) !=
-                jsonEncode(after.plan?.toJson()) ||
-            jsonEncode(before.locations.map((l) => l.proxy).toList()) !=
-                jsonEncode(after.locations.map((l) => l.proxy).toList()));
-    if (!routingDiff &&
-        !proxyDiff &&
-        !planDiff &&
+    if (!activeConfigChanged(before, after, locId) &&
         !_pendingLists.contains(before.id)) {
       return true;
     }
@@ -1064,21 +929,6 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     _lastReapply = DateTime.now();
     _deferredPoll?.cancel();
     return true;
-  }
-
-  Object? _proxyOf(Profile p, String locId) {
-    if (ProxyGroup.isGroupId(locId)) {
-      for (final g in p.groups) {
-        if (g.id != locId) continue;
-        final byId = {for (final l in p.locations) l.id: l.proxy};
-        return [g.toJson(), for (final m in g.members) byId[m]];
-      }
-      return null;
-    }
-    for (final l in p.locations) {
-      if (l.id == locId) return l.proxy;
-    }
-    return null;
   }
 }
 

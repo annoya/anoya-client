@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/ds.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../../l10n/l10n.dart';

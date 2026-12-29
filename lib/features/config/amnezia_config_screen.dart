@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/amnezia/amnezia_account.dart';
 import '../../core/device_identity.dart';
 import '../../core/ds.dart';
-import '../../core/profile.dart';
-import '../../core/profile_store.dart';
+import '../../core/profiles/profile.dart';
+import '../../core/profiles/profile_store.dart';
 import '../../l10n/l10n.dart';
 import 'config_parts.dart';
 

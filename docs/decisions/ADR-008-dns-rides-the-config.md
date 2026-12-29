@@ -287,9 +287,9 @@ A user-facing override on top remains open — it would slot into the same
   `lib/core/parsers/dns_servers.dart`
 - Per-format mining: `_dnsServers` in `clash_config.dart`, `xray_config.dart`
   and `singbox_config.dart`; carried on `ParsedSubscription.dns`
-- Persistence and plumbing: `lib/core/profile.dart`,
-  `lib/core/norm_config.dart`, `lib/core/config_source.dart`,
-  `lib/state/profiles_controller.dart`,
+- Persistence and plumbing: `lib/core/profiles/profile.dart`,
+  `lib/core/norm_config.dart`, `lib/core/profiles/config_source.dart`,
+  `lib/state/profiles/profiles_controller.dart`,
   `lib/core/network_extension_core.dart`
 - Bundle schema: `anoya-web-panel/shared/normconfig/normconfig.go` (`Bundle.DNS`)
 - The fake-address file across restarts:

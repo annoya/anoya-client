@@ -14,7 +14,7 @@ import '../core/rule_set_transfer.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
 import '../l10n/l10n.dart';
-import '../state/profiles_controller.dart';
+import '../state/profiles/profiles_controller.dart';
 import '../state/routing_status.dart';
 import 'qr_scan_screen.dart';
 import 'rule_set_editor_screen.dart';

@@ -9,7 +9,7 @@ import 'package:anoya/core/effective_config.dart';
 import 'package:anoya/core/log.dart';
 import 'package:anoya/core/log_archive.dart';
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/rule_set.dart';
 
 void main() {

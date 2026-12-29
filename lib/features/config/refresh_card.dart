@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ds.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import '../../core/ui.dart';
 import '../../l10n/l10n.dart';
-import '../../state/profiles_controller.dart';
+import '../../state/profiles/profiles_controller.dart';
 import '../refresh_button.dart';
 
 class RefreshRow extends StatelessWidget {

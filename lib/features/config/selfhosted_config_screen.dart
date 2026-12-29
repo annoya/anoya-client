@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/ds.dart';
 import '../../core/norm_config.dart';
-import '../../core/profile.dart';
+import '../../core/profiles/profile.dart';
 import '../../l10n/l10n.dart';
 import 'config_parts.dart';
 

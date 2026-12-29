@@ -10,8 +10,8 @@ import 'app_prefs.dart';
 import 'connection_check.dart';
 import 'favorites.dart';
 import 'on_demand.dart';
-import 'profile.dart';
-import 'profile_store.dart';
+import 'profiles/profile.dart';
+import 'profiles/profile_store.dart';
 import 'routing_prefs.dart';
 import 'rule_set.dart';
 

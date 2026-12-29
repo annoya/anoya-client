@@ -1,5 +1,5 @@
 import 'norm_config.dart';
-import 'profile.dart';
+import 'profiles/profile.dart';
 import 'rule_set.dart';
 
 sealed class RoutingPolicy {

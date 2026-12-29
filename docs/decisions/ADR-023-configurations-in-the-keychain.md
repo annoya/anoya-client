@@ -85,7 +85,7 @@ the clear.
 ## Where It Lives
 
 - `lib/core/json_file_store.dart` — `SecureJsonStore`
-- `lib/core/profile_store.dart`, `lib/core/secret_store.dart`
+- `lib/core/profiles/profile_store.dart`, `lib/core/secret_store.dart`
 - `shared/apple/TunnelConfigStore.swift`
 - `test/secure_profiles_test.dart`, `test/support/memory_secrets.dart`,
   `test/flutter_test_config.dart`

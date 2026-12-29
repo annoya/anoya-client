@@ -5,8 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/profile.dart';
-import 'package:anoya/core/profile_store.dart';
+import 'package:anoya/core/profiles/profile.dart';
+import 'package:anoya/core/profiles/profile_store.dart';
 import 'package:anoya/core/secret_store.dart';
 
 import 'support/memory_secrets.dart';

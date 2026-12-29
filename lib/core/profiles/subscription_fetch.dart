@@ -5,13 +5,13 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-import '../api/api_client.dart';
-import '../l10n/l10n.dart';
-import 'app_error.dart';
-import 'device_identity.dart';
-import 'log.dart';
-import 'parsers/provider_routing.dart';
-import 'parsers/subscription.dart';
+import '../../api/api_client.dart';
+import '../../l10n/l10n.dart';
+import '../app_error.dart';
+import '../device_identity.dart';
+import '../log.dart';
+import '../parsers/provider_routing.dart';
+import '../parsers/subscription.dart';
 import 'subscription_info.dart';
 
 // package:http reads a body with no charset as Latin-1.

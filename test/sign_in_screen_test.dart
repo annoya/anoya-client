@@ -6,7 +6,7 @@ import 'package:anoya/core/oidc_login.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/features/sign_in_screen.dart';
 import 'package:anoya/l10n/l10n.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Object failure) async {

@@ -7,7 +7,7 @@ import 'package:anoya/core/effective_config.dart';
 import 'package:anoya/core/geo_store.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/subscription.dart';
-import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/rule_set.dart';
 
 import 'routing_simple_test.dart' show geoSiteList;

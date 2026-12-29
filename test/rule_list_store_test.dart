@@ -3,8 +3,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anoya/core/clash_plan.dart';
 import 'package:anoya/core/norm_config.dart';
+import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/rule_list_store.dart';
+import 'package:anoya/core/vpn_core.dart';
+import 'package:anoya/state/profiles/provider_rule_lists.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +26,17 @@ void main() {
     url: 'https://lists.example/ads.txt',
     behavior: 'classical',
     format: 'text',
+  );
+
+  final subscription = Profile(
+    id: 'sub',
+    type: ProfileType.subscription,
+    name: 'Subscription',
+    locations: [],
+    providerRouting: const Routing(mode: 'proxy', rules: [], lists: [reject]),
+    plan: const ClashPlan(groups: [], rules: [], lists: [other]),
+    subscriptionRules: true,
+    providerRuleListsEnabled: true,
   );
 
   setUp(() {
@@ -46,6 +61,56 @@ void main() {
     await f.writeAsString(content);
     return f;
   }
+
+  test(
+    'only the current mode contributes to the active list revision',
+    () async {
+      final own = subscription.copyWith(subscriptionRules: false);
+      expect(own.allRuleLists, [reject, other]);
+      expect(own.visibleRuleLists, [reject]);
+      expect(subscription.visibleRuleLists, [reject, other]);
+      final before = await own.activeRuleListRevision();
+      final planBefore = await subscription.activeRuleListRevision();
+      await place(other, 'example.org');
+      expect(await own.activeRuleListRevision(), before);
+      expect(await subscription.activeRuleListRevision(), isNot(planBefore));
+      await place(reject, 'payload: [example.org]');
+      expect(await own.activeRuleListRevision(), isNot(before));
+      expect(
+        own.copyWith(providerRoutingEnabled: false).activeRuleLists,
+        isEmpty,
+      );
+      expect(
+        subscription.copyWith(providerRuleListsEnabled: false).activeRuleLists,
+        isEmpty,
+      );
+    },
+  );
+
+  test('missing plan lists sync only after a successful connection', () async {
+    final calls = <String>[];
+    Future<void> sync(String id) async => calls.add(id);
+
+    await syncMissingPlanLists(
+      subscription,
+      _ConnectingCore(VpnStatus.disconnected),
+      sync,
+    );
+    expect(calls, isEmpty);
+    await syncMissingPlanLists(
+      subscription,
+      _ConnectingCore(VpnStatus.connected),
+      sync,
+    );
+    expect(calls, ['sub']);
+    await place(other, 'example.org');
+    await syncMissingPlanLists(
+      subscription,
+      _ConnectingCore(VpnStatus.connected),
+      sync,
+    );
+    expect(calls, ['sub']);
+  });
 
   test(
     'a list we do not hold is not available, and says nothing more',
@@ -148,4 +213,24 @@ void main() {
     final status = await RuleListStore.sync(const [insecure]);
     expect(status.single.available, isFalse);
   });
+}
+
+class _ConnectingCore extends VpnCore {
+  _ConnectingCore(this.outcome);
+  final VpnStatus outcome;
+
+  @override
+  VpnStatus get status => VpnStatus.connecting;
+
+  @override
+  Stream<VpnStatus> statusStream() => Stream.value(outcome);
+
+  @override
+  Future<void> load(NormConfig config) async {}
+
+  @override
+  Future<void> connect(String locationId) async {}
+
+  @override
+  Future<void> disconnect() async {}
 }

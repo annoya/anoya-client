@@ -1,8 +1,8 @@
 import 'package:uuid/uuid.dart';
 
-import 'json_file_store.dart';
+import '../json_file_store.dart';
 import 'profile.dart';
-import 'secret_store.dart';
+import '../secret_store.dart';
 
 class ProfileStore {
   static SecretStore get _secure => SecretStore.instance;

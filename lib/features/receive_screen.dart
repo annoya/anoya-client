@@ -11,7 +11,7 @@ import '../core/ds.dart';
 import '../core/log.dart';
 import '../core/network_extension_core.dart';
 import '../core/platform_support.dart';
-import '../core/profile.dart';
+import '../core/profiles/profile.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
 import '../l10n/l10n.dart';

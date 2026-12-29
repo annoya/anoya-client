@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'log.dart';
+import '../log.dart';
 
 class SubscriptionInfo {
   const SubscriptionInfo({

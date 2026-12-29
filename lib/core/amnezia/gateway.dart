@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../log.dart';
-import '../profile_store.dart';
+import '../profiles/profile_store.dart';
 import 'agw_ffi.dart';
 import 'amnezia_env.dart';
 

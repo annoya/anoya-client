@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/routing_policy.dart';
 import '../core/rule_set.dart';
-import 'profiles_controller.dart';
+import 'profiles/profiles_controller.dart';
 
 enum RoutingStatus {
   off,

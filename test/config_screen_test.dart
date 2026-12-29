@@ -11,17 +11,17 @@ import 'package:anoya/core/ds.dart';
 import 'package:anoya/core/device_identity.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/on_demand.dart';
-import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/rule_list_store.dart';
-import 'package:anoya/core/subscription_info.dart';
+import 'package:anoya/core/profiles/subscription_info.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/core/ui.dart';
-import 'package:anoya/state/provider_rule_lists.dart';
+import 'package:anoya/state/profiles/provider_rule_lists.dart';
 import 'package:anoya/features/config/config_screen.dart';
 import 'package:anoya/l10n/l10n.dart';
 import 'support/ds_finders.dart';
 import 'package:anoya/state/on_demand_controller.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 
 void main() {
   Profile profile(

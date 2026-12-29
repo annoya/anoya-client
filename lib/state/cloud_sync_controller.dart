@@ -16,7 +16,7 @@ import '../core/rule_set.dart';
 import 'connection_check_controller.dart';
 import 'favorites_controller.dart';
 import 'on_demand_controller.dart';
-import 'profiles_controller.dart';
+import 'profiles/profiles_controller.dart';
 import 'providers.dart';
 import 'ready_gate.dart';
 import 'routing_status.dart';

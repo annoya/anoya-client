@@ -10,13 +10,13 @@ import 'package:anoya/core/ds.dart';
 import 'package:anoya/core/geosite_index.dart';
 import 'package:anoya/core/json_file_store.dart';
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/profile.dart';
+import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/rule_set.dart';
 import 'package:anoya/core/service_catalog.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/core/vpn_core.dart';
 import 'package:anoya/features/rule_set_editor_screen.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
 import 'package:anoya/l10n/l10n.dart';
 

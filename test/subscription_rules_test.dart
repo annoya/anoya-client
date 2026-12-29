@@ -6,8 +6,8 @@ import 'package:anoya/core/mihomo_tun_config.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/parsers/subscription.dart';
 import 'package:anoya/core/routing_prefs.dart';
-import 'package:anoya/core/profile.dart';
-import 'package:anoya/state/profiles_controller.dart';
+import 'package:anoya/core/profiles/profile.dart';
+import 'package:anoya/state/profiles/profiles_controller.dart';
 
 const _body = r'''
 proxies:
