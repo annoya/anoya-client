@@ -559,6 +559,7 @@
   "connectionCheckEngineDidNotAnswer": "引擎没有响应。",
   "errorDeviceLimitTitle": "已达设备数量上限",
   "errorDeviceLimitDetail": "订阅的设备名额已满，因此返回了占位内容而不是你的服务器。请在订阅中释放一个名额，然后刷新。",
+  "errorSubscriptionTooLarge": "订阅过大",
   "errorUnreadableSubscriptionTitle": "无法读取此订阅",
   "errorUnreadableSubscriptionDetail": "订阅返回的格式本应用无法识别。支持的格式有 base64 链接列表、Clash / mihomo、Xray JSON 和 sing-box。未添加任何内容。",
   "errorUnreadableWireguardTitle": "无法读取此 WireGuard 配置",

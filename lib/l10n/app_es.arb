@@ -559,6 +559,7 @@
   "connectionCheckEngineDidNotAnswer": "El motor no respondió.",
   "errorDeviceLimitTitle": "Límite de dispositivos alcanzado",
   "errorDeviceLimitDetail": "El límite de dispositivos de tu suscripción está completo, así que envió un marcador en lugar de tus servidores. Libera una plaza en tu suscripción y luego actualiza.",
+  "errorSubscriptionTooLarge": "La suscripción es demasiado grande",
   "errorUnreadableSubscriptionTitle": "No se pudo leer esta suscripción",
   "errorUnreadableSubscriptionDetail": "Tu suscripción envió un formato que esta app no reconoce. Lee listas de enlaces en base64, Clash / mihomo, Xray JSON y sing-box. No se añadió nada.",
   "errorUnreadableWireguardTitle": "No se pudo leer esta configuración de WireGuard",

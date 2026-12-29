@@ -45,6 +45,48 @@ void main() {
     Map<String, String> headers = const {},
   }) => MockClient((_) async => http.Response(body, status, headers: headers));
 
+  const limit = 16 * 1024 * 1024;
+
+  test('a subscription of exactly 16 MiB is accepted', () async {
+    final result = await fetchSubscription(
+      'https://panel.example/sub',
+      client: answering('vless://'.padRight(limit, 'a')),
+      probeRenderings: false,
+      probeRouting: false,
+    );
+    expect(result.body.length, limit);
+  });
+
+  test(
+    'stops reading an unbounded subscription at the first excess byte',
+    () async {
+      var readPastLimit = false;
+      Stream<List<int>> chunks() async* {
+        final chunk = Uint8List(1024 * 1024);
+        for (var i = 0; i < 16; i++) {
+          yield chunk;
+        }
+        yield [1];
+        readPastLimit = true;
+        yield [2];
+      }
+
+      final client = MockClient.streaming(
+        (_, _) async => http.StreamedResponse(chunks(), 200),
+      );
+      await expectLater(
+        fetchSubscription(
+          'https://panel.example/sub',
+          client: client,
+          probeRenderings: false,
+          probeRouting: false,
+        ),
+        throwsA(isA<AppErrorException>()),
+      );
+      expect(readPastLimit, isFalse);
+    },
+  );
+
   test('every subscription request identifies this device', () async {
     late Map<String, String> sent;
     final client = MockClient((req) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -129,6 +130,29 @@ Future<SubscriptionResponse> fetchSubscription(
   }
 }
 
+const _maxSubscriptionBytes = 16 * 1024 * 1024;
+
+Future<http.Response> _downloadSubscription(
+  http.Client client,
+  Uri uri,
+  DeviceIdentity identity,
+) async {
+  final request = http.Request('GET', uri)..headers.addAll(identity.headers);
+  final response = await client.send(request);
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in response.stream) {
+    if (bytes.length + chunk.length > _maxSubscriptionBytes) {
+      throw AppErrorException(AppError(L10n.current.errorSubscriptionTooLarge));
+    }
+    bytes.add(chunk);
+  }
+  return http.Response.bytes(
+    bytes.takeBytes(),
+    response.statusCode,
+    headers: response.headers,
+  );
+}
+
 Future<SubscriptionResponse> _fetch(
   Uri uri,
   DeviceIdentity identity,
@@ -136,7 +160,7 @@ Future<SubscriptionResponse> _fetch(
   bool probeRouting,
   Duration timeout,
 ) async {
-  final res = await c.get(uri, headers: identity.headers).timeout(timeout);
+  final res = await _downloadSubscription(c, uri, identity).timeout(timeout);
 
   final reached =
       _flag(res.headers, 'x-hwid-max-devices-reached') ||
@@ -276,9 +300,11 @@ Future<(ProviderRouting?, bool)> _providerRouting(
   try {
     final identity = await DeviceIdentityStore.load();
     final jsonUri = uri.replace(path: '${uri.path}/json');
-    final probe = await client
-        .get(jsonUri, headers: identity.headers)
-        .timeout(kHttpTimeout);
+    final probe = await _downloadSubscription(
+      client,
+      jsonUri,
+      identity,
+    ).timeout(kHttpTimeout);
     if (probe.statusCode ~/ 100 != 2) return (null, true);
     final parsed = parseXrayRouting(_text(probe));
     return (parsed, true);

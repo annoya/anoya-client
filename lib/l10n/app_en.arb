@@ -1599,6 +1599,7 @@
   "connectionCheckEngineDidNotAnswer": "The engine did not answer.",
   "errorDeviceLimitTitle": "Device limit reached",
   "errorDeviceLimitDetail": "Your subscription’s device limit is full, so it sent a placeholder instead of your servers. Free a slot in your subscription, then refresh.",
+  "errorSubscriptionTooLarge": "Subscription is too large",
   "errorUnreadableSubscriptionTitle": "Couldn’t read this subscription",
   "errorUnreadableSubscriptionDetail": "Your subscription sent a format this app does not recognise. It reads base64 link lists, Clash / mihomo, Xray JSON and sing-box. Nothing was added.",
   "errorUnreadableWireguardTitle": "Couldn’t read this WireGuard config",

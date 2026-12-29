@@ -31,6 +31,15 @@ client-secrets.json
 pubspec_overrides.yaml
 .flutter-plugins
 .flutter-plugins-dependencies
+/lib/l10n/app_localizations.dart
+/lib/l10n/app_localizations_*.dart
+/macos/Flutter/GeneratedPluginRegistrant.swift
+/linux/flutter/generated_plugin_registrant.cc
+/linux/flutter/generated_plugin_registrant.h
+/linux/flutter/generated_plugins.cmake
+/windows/flutter/generated_plugin_registrant.cc
+/windows/flutter/generated_plugin_registrant.h
+/windows/flutter/generated_plugins.cmake
 .pub-cache/
 .pub/
 **/build/

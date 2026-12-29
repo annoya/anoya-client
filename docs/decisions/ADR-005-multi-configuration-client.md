@@ -157,6 +157,10 @@ anyway, so disconnecting would only trade a dead tunnel for traffic outside
 it. Access is enforced on the worker, which drops a user it no longer serves,
 not by the client leaving.
 
+**Each subscription response is limited to 16 MiB.** Count bytes while
+reading each rendering, including the JSON routing probe, so a response
+without a Content-Length cannot grow the buffer indefinitely.
+
 **What a panel asks for is bounded, never obeyed.** `subscription-request-timeout`
 is clamped to 5–15 s: a minute would hold a manual refresh open, a second fails
 on a slow link. `profile-update-interval` is in hours (the convention's unit),
