@@ -50,6 +50,11 @@ reloads the profile, and a manual stop retries the disarm once before giving
 up and says so in the app log. The app sends its on-demand changes in the
 order they were made, so the last one is what the system ends up with.
 
+An on-demand update can wait for server issuance or config preparation.
+A pause or newer preference change supersedes the pending update. A changed
+profile or selection requires a fresh config before calling the system.
+An issued server belongs only to the profile snapshot that requested it.
+
 **The rendered engine config is persisted into `providerConfiguration`,** not
 only passed in start options. An on-demand start comes from the OS with no
 options at all; without the persisted copy the extension would have nothing to
@@ -68,7 +73,9 @@ once: a connect/disconnect loop several times a second (`VPNManager.setOnDemand`
 not from when the app first saw the tunnel: the system switch or an on-demand
 rule may have raised it long before the app opened. The app's own sighting
 stands in until the system answers, and stays if it cannot
-(`lib/state/session.dart`).
+(`lib/state/session.dart`). The start time and the reason for an unexpected
+stop can arrive after another session has started. Only replies for the
+current session may update the clock or surface an error.
 
 **Removing the last configuration removes the system VPN profile,** so the user
 is never left with an entry in System Settings that can still auto-start.
@@ -174,8 +181,11 @@ affects it, and a second write path is one more thing to keep in step.
 
 - `lib/core/on_demand.dart` — the model, `statusLabel`, `armed`,
   `awaitingFirstConnect`.
-- `lib/state/on_demand_controller.dart` — intent and platform sync.
-- `lib/state/session.dart` — status and the session start time.
+- `lib/state/on_demand_controller.dart` — preferences, the update queue and
+  the armed status reported by the system.
+- `lib/state/profiles/profiles_controller.dart` — preparing the active
+  configuration and applying it through `VpnCore` while the request is current.
+- `lib/state/session.dart` — platform status, session time and unexpected stops.
 - `lib/features/on_demand_screen.dart` and the rule/value screens.
 - `shared/apple/VPNManager.swift` — `setOnDemand`, rule compilation,
   `persist` into `providerConfiguration`, `exclusively` (the write queue).

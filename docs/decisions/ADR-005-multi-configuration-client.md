@@ -302,8 +302,11 @@ no business seeing.
   changes to the active configuration.
 - `lib/state/profiles/profiles_state.dart` — the profile list, selection and
   restoration of the saved profile and server or group.
-- `lib/state/profiles/profiles_controller.dart` — profile updates, the connect
-  path and applying refreshed configurations.
+- `lib/state/profiles/profiles_controller.dart` — profile updates and applying
+  refreshed configurations.
+- `lib/state/profiles/connection_controller.dart` — connection attempts and
+  server switches. The controller shares the profile state so a switch and
+  its rollback are visible through one provider.
 - `lib/state/profiles/profile_polling.dart` — periodic checks and deferred
   refreshes during the one-minute gap between background reloads.
 - `lib/features/start_screen.dart` — the two ways in.

@@ -69,13 +69,14 @@ void main() {
   Future<ProviderContainer> boot(
     _FakeCore core, {
     ProfilesController? controller,
+    bool realOnDemand = false,
   }) async {
     final c = ProviderContainer(
       overrides: [
         vpnCoreProvider.overrideWithValue(core),
         if (controller != null)
           profilesControllerProvider.overrideWith(() => controller),
-        onDemandProvider.overrideWith(_QuietOnDemand.new),
+        if (!realOnDemand) onDemandProvider.overrideWith(_QuietOnDemand.new),
       ],
     );
     addTearDown(c.dispose);
@@ -126,6 +127,89 @@ void main() {
       ),
     ],
   );
+
+  test('on-demand applies a newly issued server once', () async {
+    seed(amnezia);
+    final core = _FakeCore();
+    final ctrl = _DelayedIssuance(issued('new.example'));
+    final c = await boot(core, controller: ctrl, realOnDemand: true);
+    final applying = c.read(onDemandProvider.notifier).setEnabled(true);
+    await ctrl.requested.future;
+    ctrl.reply.complete(issued('new.example'));
+    await applying;
+
+    expect(ctrl.requests, 1);
+    expect(core.appliedLocations, [amnezia.locations.single.id]);
+    expect(c.read(onDemandProvider).systemArmed, isTrue);
+    expect(ctrl.state.selectedLocation!.proxy['server'], 'new.example');
+  });
+
+  test('on-demand follows a profile change during issuance', () async {
+    memorySecrets['profiles'] = jsonEncode([amnezia.toJson(), link.toJson()]);
+    final core = _FakeCore();
+    final ctrl = _DelayedIssuance(issued('old.example'));
+    final c = await boot(core, controller: ctrl, realOnDemand: true);
+    final applying = c.read(onDemandProvider.notifier).setEnabled(true);
+    await ctrl.requested.future;
+    await ctrl.setActive(link.id);
+    ctrl.reply.complete(issued('old.example'));
+    await applying;
+
+    expect(core.appliedLocations, ['l1']);
+    expect(ctrl.state.active?.id, link.id);
+    final saved = await ProfileStore.load();
+    expect(saved.first.locations.single.proxy, isEmpty);
+  });
+
+  test('pausing during issuance cannot arm on-demand afterwards', () async {
+    seed(amnezia);
+    final core = _FakeCore();
+    final ctrl = _DelayedIssuance(issued('old.example'));
+    final c = await boot(core, controller: ctrl, realOnDemand: true);
+    final onDemand = c.read(onDemandProvider.notifier);
+    final applying = onDemand.setEnabled(true);
+    await ctrl.requested.future;
+    await onDemand.pause();
+    ctrl.reply.complete(issued('old.example'));
+    await applying;
+
+    expect(core.appliedLocations, isEmpty);
+    expect(c.read(onDemandProvider).systemArmed, isFalse);
+    expect(ctrl.state.selectedLocation!.proxy, isEmpty);
+  });
+
+  test('a late system reply cannot undo an on-demand pause', () async {
+    seed(link);
+    final gate = Completer<void>();
+    final core = _FakeCore()..onDemandGate = gate;
+    final c = await boot(core, realOnDemand: true);
+    final onDemand = c.read(onDemandProvider.notifier);
+    final applying = onDemand.setEnabled(true);
+    await core.applyingOnDemand.future;
+    await onDemand.pause();
+    gate.complete();
+    await applying;
+
+    final prefs = c.read(onDemandProvider);
+    expect(prefs.paused, isTrue);
+    expect(prefs.systemArmed, isFalse);
+    expect(core.appliedLocations, ['l1']);
+  });
+
+  test('overlapping connects share one attempt and one tunnel start', () async {
+    seed(link);
+    final core = _FakeCore()..loadGate = Completer<void>();
+    final c = await boot(core);
+    final ctrl = c.read(profilesControllerProvider.notifier);
+    final first = ctrl.connect();
+    await core.loading.future;
+    final second = ctrl.connect();
+    expect(second, same(first));
+    core.emit(VpnStatus.connecting);
+    core.loadGate!.complete();
+    await Future.wait([first, second]);
+    expect(core.connects, 1);
+  });
 
   test('a cancelled issuance cannot replace the original profile', () async {
     seed(amnezia);
@@ -183,6 +267,24 @@ void main() {
     expect(ctrl.state.preparing, isFalse);
     expect(core.loading.isCompleted, isFalse);
   });
+
+  test(
+    'replacing a profile during load invalidates its prepared config',
+    () async {
+      seed(link);
+      final core = _FakeCore()..loadGate = Completer<void>();
+      final c = await boot(core);
+      final ctrl = c.read(profilesControllerProvider.notifier);
+      final start = ctrl.connect();
+      await core.loading.future;
+      await ctrl.setRefreshHours(link.id, 12);
+      core.loadGate!.complete();
+      await start;
+      expect(core.connects, 0);
+      expect(ctrl.state.preparing, isFalse);
+      expect(ctrl.state.active!.refreshHours, 12);
+    },
+  );
 
   test('cancelling during load never starts the tunnel', () async {
     seed(link);
@@ -332,6 +434,7 @@ void main() {
 class _DelayedIssuance extends ProfilesController {
   _DelayedIssuance(this.retry);
   final Profile retry;
+  int requests = 0;
   final requested = Completer<void>();
   final reply = Completer<Profile>();
 
@@ -341,6 +444,10 @@ class _DelayedIssuance extends ProfilesController {
     String selection, {
     bool force = false,
   }) {
+    requests++;
+    if (p.type != ProfileType.amnezia || !p.locations.single.isPlaceholder) {
+      return Future.value(p);
+    }
     if (requested.isCompleted) return Future.value(retry);
     requested.complete();
     return reply.future;
@@ -355,6 +462,9 @@ class _FakeCore extends VpnCore {
   VpnStatus _current = VpnStatus.disconnected;
   final loading = Completer<void>();
   Completer<void>? loadGate;
+  final appliedLocations = <String?>[];
+  final applyingOnDemand = Completer<void>();
+  Completer<void>? onDemandGate;
   int connects = 0;
   int disconnects = 0;
 
@@ -400,7 +510,12 @@ class _FakeCore extends VpnCore {
     OnDemandPrefs prefs, {
     NormConfig? config,
     String? locationId,
-  }) async => false;
+  }) async {
+    appliedLocations.add(locationId);
+    if (!applyingOnDemand.isCompleted) applyingOnDemand.complete();
+    await onDemandGate?.future;
+    return prefs.armed;
+  }
 }
 
 class _QuietOnDemand extends OnDemandController {

@@ -41,6 +41,24 @@ void main() {
     );
   });
 
+  test('a previous session cannot replace the new connection time', () async {
+    final old = Completer<DateTime?>();
+    final since = DateTime.now().subtract(const Duration(minutes: 5));
+    final core = _Core(VpnStatus.connected, since)..pending = old;
+    final c = ProviderContainer(
+      overrides: [vpnCoreProvider.overrideWithValue(core)],
+    );
+    addTearDown(c.dispose);
+    c.read(sessionProvider);
+    core.pending = null;
+    core.emit(VpnStatus.disconnected);
+    core.emit(VpnStatus.connected);
+    await pumpEventQueue();
+    old.complete(since.subtract(const Duration(hours: 2)));
+    await pumpEventQueue();
+    expect(c.read(sessionProvider).startedAt, since);
+  });
+
   test('a platform with no answer keeps the app’s own sighting', () async {
     final c = ProviderContainer(
       overrides: [
@@ -84,6 +102,7 @@ class _Core extends VpnCore {
   final VpnStatus _status;
   final DateTime? _since;
   final bool slow;
+  Completer<DateTime?>? pending;
   final _statuses = StreamController<VpnStatus>.broadcast();
 
   void emit(VpnStatus s) => _statuses.add(s);
@@ -96,6 +115,7 @@ class _Core extends VpnCore {
 
   @override
   Future<DateTime?> connectedSince() async {
+    if (pending != null) return pending!.future;
     if (slow) await Future<void>.delayed(const Duration(milliseconds: 60));
     return _since;
   }

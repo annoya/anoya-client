@@ -4,7 +4,6 @@ import '../core/log.dart';
 import '../core/on_demand.dart';
 import '../l10n/l10n.dart';
 import 'profiles/profiles_controller.dart';
-import 'providers.dart';
 import 'ready_gate.dart';
 
 class OnDemandController extends Notifier<OnDemandPrefs> with ReadyGate {
@@ -95,27 +94,18 @@ class OnDemandController extends Notifier<OnDemandPrefs> with ReadyGate {
   }
 
   Future<void> _applyToSystem() async {
+    if (!ref.mounted) return;
     final prefs = state;
-    bool armed = false;
+    bool current() => ref.mounted && identical(state, prefs);
+    var armed = false;
     try {
-      final profiles = ref.read(profilesControllerProvider);
-      final active = profiles.active;
-      final loc = profiles.selectedLocation;
       armed = await ref
-          .read(vpnCoreProvider)
-          .applyOnDemand(
-            prefs,
-            config: active == null
-                ? null
-                : await ref
-                      .read(profilesControllerProvider.notifier)
-                      .effectiveConfig(active),
-            locationId: loc?.id,
-          );
+          .read(profilesControllerProvider.notifier)
+          .applyOnDemand(prefs, stillCurrent: current);
     } catch (e) {
       Log.e('on-demand apply failed', '$e');
     }
-    state = state.copyWith(systemArmed: armed);
+    if (current()) state = state.copyWith(systemArmed: armed);
   }
 }
 

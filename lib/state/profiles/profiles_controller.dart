@@ -16,6 +16,7 @@ import '../../core/effective_config.dart';
 import '../../core/geo_store.dart';
 import '../../core/log.dart';
 import '../../core/norm_config.dart';
+import '../../core/on_demand.dart';
 import '../../core/parsers/subscription.dart' show parseImportInput;
 import '../../core/profiles/profile.dart';
 import '../../core/profiles/profile_import.dart';
@@ -33,10 +34,13 @@ import 'provider_rule_lists.dart';
 import '../providers.dart';
 import '../ready_gate.dart';
 import '../routing_status.dart';
+import '../session.dart';
 
 export 'profile_polling.dart' show kConfigPollInterval, kReapplyMinGap;
 export 'profiles_state.dart';
 export 'provider_rule_lists.dart' show kListsWaitForTunnel;
+
+part 'connection_controller.dart';
 
 const kTunnelStartGrace = Duration(seconds: 3);
 
@@ -50,8 +54,12 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     refreshActive: refreshActive,
   );
 
-  bool _stopExpected = false;
-  StreamSubscription<VpnStatus>? _statusSub;
+  late final _connection = ConnectionController._(
+    this,
+    ref,
+    () => state,
+    (next) => state = next,
+  );
 
   @override
   ProfilesState build() {
@@ -61,7 +69,17 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       _renewal.schedule(next.active?.amnezia?.expiries[next.selectionId]);
     });
     ref.onDispose(_renewal.dispose);
-    _watchForSilentFailures();
+    ref.listen(tunnelSessionProvider, (before, next) {
+      if (before?.status == VpnStatus.connected && !next.connected) {
+        _connection.cancelSwitch();
+      }
+      final reason = next.disconnectError;
+      if (reason == null) return;
+      Log.e('tunnel stopped on its own', reason);
+      state = state.copyWith(
+        error: AppError(L10n.current.profilesTunnelStopped, detail: reason),
+      );
+    });
     _syncOnTunnelInputs();
     _rememberSelection();
     ready = _init();
@@ -175,8 +193,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   ) async {
     if (identical(before, resolved) ||
         !ref.mounted ||
-        !identical(state.active, before) ||
-        state.selectionId != selection) {
+        !state.matchesSelection(before, selection)) {
       return;
     }
     try {
@@ -192,8 +209,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (!ref.mounted || identical(p, resolved)) return;
     final config = await buildNormConfig(resolved);
     if (!ref.mounted ||
-        !identical(state.active, p) ||
-        state.selectionId != selection ||
+        !state.matchesSelection(p, selection) ||
         state.switching ||
         state.preparing) {
       return;
@@ -216,13 +232,6 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   Future<void> _replace(Profile p) async {
     state = state.copyWith(profiles: state.profilesReplacing(p));
     await ProfileStore.save(state.profiles);
-  }
-
-  String _selectionLabel(String selectionId) {
-    for (final l in state.locations) {
-      if (l.id == selectionId) return l.label;
-    }
-    return state.active?.name ?? '';
   }
 
   Future<void> removeProfile(String id) async {
@@ -272,11 +281,11 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       case ProfileSyncAction.syncListsAndApply:
         await RuleListStore.sync(next.allRuleLists);
         ref.invalidate(providerRuleListsProvider(id));
-        await _applySelection(
+        await _connection.applySelection(
           undo: state.copyWith(profiles: state.profilesReplacing(local!)),
         );
       case ProfileSyncAction.applyRouting:
-        await _applySelection();
+        await _connection.applySelection();
     }
   }
 
@@ -290,105 +299,13 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       selectedLocationId: p?.locations.firstOrNull?.id,
     );
     final live = ref.read(vpnCoreProvider).status == VpnStatus.connected;
-    await _applySelection(undo: live ? before : null, reissue: true);
+    await _connection.applySelection(undo: live ? before : null, reissue: true);
   }
 
   Future<void> selectLocation(String id) async {
     final before = state;
     state = state.copyWith(selectedLocationId: id);
-    await _applySelection(undo: before, reissue: true);
-  }
-
-  int _switchRun = 0;
-
-  Future<void> _applySelection({
-    ProfilesState? undo,
-    bool reissue = false,
-  }) async {
-    final run = ++_switchRun;
-    final core = ref.read(vpnCoreProvider);
-    var p = state.active;
-    final selection = state.selectionId;
-    if (p == null || selection == null) return;
-    final attempted = (state.activeId, state.selectedLocationId);
-
-    bool current() =>
-        ref.mounted &&
-        run == _switchRun &&
-        (state.activeId, state.selectedLocationId) == attempted;
-
-    final original = p;
-    state = state.copyWith(switching: true);
-    try {
-      p = await renewSelection(p, selection, force: reissue);
-    } catch (e) {
-      if (!current()) return;
-      Log.e('issuing the selected server failed', '$e');
-      state = state.copyWith(
-        switching: false,
-        notice: AppError(
-          L10n.current.profilesCouldntGetServer(_selectionLabel(selection)),
-          detail:
-              describeError(e).detail ??
-              L10n.current.profilesPreviousServerStillInUse,
-        ),
-      );
-      await _undoSelection(undo, attempted, profile: true);
-      return;
-    }
-    if (!current()) return;
-    if (core.status != VpnStatus.connected) {
-      if (!identical(original, p)) await _replace(p);
-      if (!current()) return;
-      state = state.copyWith(switching: false);
-      await syncTunnelConfig();
-      return;
-    }
-    try {
-      final config = await buildNormConfig(p);
-      if (!current()) return;
-      await core.reload(config, selection);
-      if (!current()) return;
-      await _saveIssued(original, p, selection);
-      if (!current()) return;
-      _polling.cancelDeferred();
-      state = state.copyWith(switching: false);
-    } catch (e) {
-      if (!current()) return;
-      Log.e('hot switch failed', '$e');
-      state = state.copyWith(
-        switching: false,
-        error: AppError(
-          L10n.current.profilesCouldntSwitch,
-          detail: L10n.current.profilesCouldntSwitchDetail,
-        ),
-      );
-      await _undoSelection(undo, attempted, profile: true);
-    }
-  }
-
-  Future<void> _undoSelection(
-    ProfilesState? undo,
-    (String?, String?) attempted, {
-    bool profile = false,
-  }) async {
-    if (undo == null ||
-        (state.activeId, state.selectedLocationId) != attempted) {
-      return;
-    }
-    final previous = profile ? undo.active : null;
-    state = ProfilesState(
-      profiles: previous == null
-          ? state.profiles
-          : state.profilesReplacing(previous),
-      activeId: undo.activeId,
-      selectedLocationId: undo.selectedLocationId,
-      loading: state.loading,
-      switching: state.switching,
-      error: state.error,
-      notice: state.notice,
-    );
-    if (previous != null) await ProfileStore.save(state.profiles);
+    await _connection.applySelection(undo: before, reissue: true);
   }
 
   Future<Profile> refreshActive() async {
@@ -550,7 +467,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
         p.activeRuleLists.isNotEmpty &&
         (_pendingLists.contains(profileId) || changed)) {
       _pendingLists.add(profileId);
-      await _applySelection();
+      await _connection.applySelection();
       if (state.activeId == profileId &&
           state.error == null &&
           state.notice == null) {
@@ -569,159 +486,18 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     if (p == null) return;
     final before = state;
     await _replace(change(p));
-    if (profileId == state.activeId) await _applySelection(undo: before);
-  }
-
-  Future<void>? _connecting;
-  int _connectRun = 0;
-  bool _tunnelRequested = false;
-
-  Future<void> connect() {
-    final running = _connecting;
-    if (running != null) return running;
-    late final Future<void> attempt;
-    attempt = _connect().whenComplete(() {
-      if (identical(_connecting, attempt)) _connecting = null;
-    });
-    return _connecting = attempt;
-  }
-
-  Future<void> _connect() async {
-    final run = ++_connectRun;
-    bool cancelled() => !ref.mounted || run != _connectRun;
-    _tunnelRequested = false;
-    _stopExpected = false;
-    state = state.copyWith(error: null, preparing: true);
-    await ready;
-    if (cancelled()) return;
-    final core = ref.read(vpnCoreProvider);
-    try {
-      var p = state.active;
-      if (p == null) {
-        state = state.copyWith(
-          error: AppError(
-            L10n.current.statusNoConfiguration,
-            detail: L10n.current.profilesNoConfigurationDetail,
-          ),
-        );
-        return;
-      }
-      if (configSourceFor(p).refreshBeforeConnect) {
-        p = await refreshActive();
-        if (cancelled() || state.active?.id != p.id) return;
-      }
-      if (p.account != null && !p.account!.canConnect) {
-        state = state.copyWith(error: describeAccountStatus(p.account!.status));
-        return;
-      }
-      final selection = state.selectionId;
-      if (selection == null) {
-        state = state.copyWith(
-          error: AppError(
-            L10n.current.profilesNoServers,
-            detail: L10n.current.profilesNoServersDetail,
-          ),
-        );
-        return;
-      }
-      final profileId = p.id;
-      bool stale() =>
-          cancelled() ||
-          state.active?.id != profileId ||
-          state.selectionId != selection;
-      final resolved = await renewSelection(p, selection);
-      if (stale()) return;
-      if (!identical(resolved, p)) {
-        if (!identical(state.active, p)) return;
-        p = resolved;
-        await _replace(p);
-        if (stale()) return;
-      }
-      final config = await buildNormConfig(p);
-      if (stale()) return;
-      await core.load(config);
-      if (stale()) return;
-      _tunnelRequested = true;
-      await core.connect(selection);
-      if (cancelled()) return;
-      await _tunnelTakesOver(core);
-      if (cancelled()) return;
-      _polling.markApplied();
-      await ref.read(onDemandProvider.notifier).onConnected();
-      if (p.usesSubscriptionRules) {
-        unawaited(
-          syncMissingPlanLists(state.profileById(p.id), core, syncRuleLists),
-        );
-      }
-    } catch (e) {
-      if (cancelled()) return;
-      Log.e('connect failed', '$e');
-      state = state.copyWith(
-        preparing: false,
-        error: describeError(e, subject: state.selectedLocation?.label),
-      );
-    } finally {
-      if (!cancelled() && state.preparing) {
-        state = state.copyWith(
-          preparing: false,
-          error: state.error,
-          notice: state.notice,
-        );
-      }
+    if (profileId == state.activeId) {
+      await _connection.applySelection(undo: before);
     }
   }
 
-  Future<void> _tunnelTakesOver(VpnCore core) async {
-    if (core.status != VpnStatus.disconnected) return;
-    await core
-        .statusStream()
-        .firstWhere((s) => s != VpnStatus.disconnected)
-        .timeout(kTunnelStartGrace, onTimeout: () => VpnStatus.disconnected);
-  }
+  Future<void> connect() => _connection.connect(ready);
+
+  Future<void> disconnect() => _connection.disconnect();
 
   void clearError() => state = state.copyWith(error: null);
 
   void clearNotice() => state = state.copyWith(notice: null);
-
-  Future<void> disconnect() async {
-    if (state.preparing) {
-      _connectRun++;
-      _connecting = null;
-      AmneziaGateway.cancelRunning();
-      state = state.copyWith(preparing: false, notice: state.notice);
-      if (!_tunnelRequested) {
-        Log.i('connect cancelled before the tunnel was asked to start');
-        return;
-      }
-      Log.i('connect cancelled after the tunnel was asked to start');
-    }
-    _stopExpected = true;
-    await Future.wait([
-      ref.read(onDemandProvider.notifier).pause(),
-      ref.read(vpnCoreProvider).disconnect(),
-    ]);
-  }
-
-  void _watchForSilentFailures() {
-    final core = ref.read(vpnCoreProvider);
-    var previous = core.status;
-    _statusSub = core.statusStream().listen((status) async {
-      final wasComing = previous != VpnStatus.disconnected;
-      previous = status;
-      if (status != VpnStatus.disconnected || !wasComing) return;
-      if (_stopExpected) {
-        _stopExpected = false;
-        return;
-      }
-      final reason = await core.lastDisconnectError();
-      if (!ref.mounted || reason.isEmpty) return;
-      Log.e('tunnel stopped on its own', reason);
-      state = state.copyWith(
-        error: AppError(L10n.current.profilesTunnelStopped, detail: reason),
-      );
-    });
-    ref.onDispose(() => _statusSub?.cancel());
-  }
 
   void _syncOnTunnelInputs() {
     ref.listen(routingPrefsProvider, (before, after) {
@@ -750,30 +526,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     return reapplyTunnelConfig();
   }
 
-  Future<void> reapplyTunnelConfig() async {
-    final core = ref.read(vpnCoreProvider);
-    final p = state.active;
-    final selection = state.selectionId;
-    if (core.status != VpnStatus.connected || p == null || selection == null) {
-      return syncTunnelConfig();
-    }
-    state = state.copyWith(switching: true);
-    try {
-      final resolved = await renewSelection(p, selection);
-      await core.reload(await buildNormConfig(resolved), selection);
-      await _saveIssued(p, resolved, selection);
-      state = state.copyWith(switching: false);
-    } catch (e) {
-      Log.e('applying settings to the live tunnel failed', '$e');
-      state = state.copyWith(
-        switching: false,
-        error: AppError(
-          L10n.current.profilesCouldntSwitch,
-          detail: L10n.current.profilesCouldntSwitchDetail,
-        ),
-      );
-    }
-  }
+  Future<void> reapplyTunnelConfig() => _connection.reapplyTunnelConfig();
 
   static String _engineInputs(RoutingPrefs p) => jsonEncode([
     p.lanDirect,
@@ -798,8 +551,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       final config = await buildNormConfig(p);
       if (!ref.mounted ||
           state.switching ||
-          !identical(state.active, p) ||
-          state.selectionId != selection) {
+          !state.matchesSelection(p, selection)) {
         return;
       }
       await ref.read(vpnCoreProvider).syncConfig(config, selection);
@@ -808,15 +560,53 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
   }
 
-  Future<NormConfig> effectiveConfig(Profile p) async {
+  Future<bool> applyOnDemand(
+    OnDemandPrefs prefs, {
+    required bool Function() stillCurrent,
+  }) async {
+    bool current() => ref.mounted && stillCurrent();
+    while (current()) {
+      final profile = state.active;
+      final core = ref.read(vpnCoreProvider);
+      if (profile == null) return core.applyOnDemand(prefs);
+
+      final selection = state.selectionId;
+      final locationId = state.selectedLocation?.id;
+      final resolved = await _resolveOnDemandProfile(
+        profile,
+        stillCurrent: current,
+      );
+      if (!current()) return false;
+      if (!state.matchesSelection(resolved, selection)) continue;
+
+      final config = await buildNormConfig(resolved);
+      if (!current()) return false;
+      if (!state.matchesSelection(resolved, selection)) continue;
+      return core.applyOnDemand(prefs, config: config, locationId: locationId);
+    }
+    return false;
+  }
+
+  Future<NormConfig> effectiveConfig(Profile p) async =>
+      buildNormConfig(await _resolveOnDemandProfile(p));
+
+  Future<Profile> _resolveOnDemandProfile(
+    Profile p, {
+    bool Function()? stillCurrent,
+  }) async {
     final selection = state.selectionId;
     if (selection == null ||
         ref.read(vpnCoreProvider).status == VpnStatus.connected) {
-      return buildNormConfig(p);
+      return p;
     }
     final resolved = await renewSelection(p, selection);
-    if (!identical(resolved, p)) await _replace(resolved);
-    return buildNormConfig(resolved);
+    if (!identical(resolved, p) &&
+        ref.mounted &&
+        state.matchesSelection(p, selection) &&
+        (stillCurrent?.call() ?? true)) {
+      await _replace(resolved);
+    }
+    return resolved;
   }
 
   @visibleForTesting
@@ -854,8 +644,7 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     final active = state.active;
     final config = await buildNormConfig(after);
     if (!ref.mounted ||
-        !identical(state.active, active) ||
-        state.selectionId != locId ||
+        !state.matchesSelection(active, locId) ||
         state.switching ||
         core.status != VpnStatus.connected) {
       return false;

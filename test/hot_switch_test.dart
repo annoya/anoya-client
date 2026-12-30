@@ -186,28 +186,79 @@ void main() {
       },
     );
 
-    test('a late switch failure cannot clear the next switch', () async {
+    (_RecordingCore, _DelayedProfiles) delayedSwitch() {
       final profiles = _DelayedProfiles([profile('p1', 'nexus')], false);
       final core = _RecordingCore(VpnStatus.connected);
       final c = ProviderContainer(
         overrides: [
           vpnCoreProvider.overrideWithValue(core),
+          onDemandProvider.overrideWith(_QuietOnDemand.new),
           profilesControllerProvider.overrideWith(() => profiles),
         ],
       );
       addTearDown(c.dispose);
-      final ctrl = c.read(profilesControllerProvider.notifier);
-      final first = ctrl.selectLocation('p1-b');
-      final next = ctrl.selectLocation('p1-a');
-      profiles.requests.first.completeError(StateError('superseded'));
-      await first;
-      final pending = ctrl.state;
-      profiles.requests.last.complete(pending.active!);
-      await next;
-      expect(pending.switching, isTrue);
-      expect(pending.notice, isNull);
-      expect(core.calls, ['reload']);
+      c.read(profilesControllerProvider);
+      return (core, profiles);
+    }
+
+    test('a disconnect supersedes a pending switch before reload', () async {
+      final (core, ctrl) = delayedSwitch();
+      final switching = ctrl.selectLocation('p1-b');
+      await ctrl.disconnect();
+      ctrl.requests.single.complete(ctrl.state.active!);
+      await switching;
+      expect(core.calls, ['disconnect']);
+      expect(ctrl.state.switching, isFalse);
     });
+
+    test('a stale settings reload cannot overtake the chosen server', () async {
+      final (core, ctrl) = delayedSwitch();
+      final settings = ctrl.reapplyTunnelConfig();
+      final switching = ctrl.selectLocation('p1-b');
+      ctrl.requests.last.complete(ctrl.state.active!);
+      await switching;
+      ctrl.requests.first.complete(ctrl.state.active!);
+      await settings;
+      expect(core.calls, ['reload']);
+      expect(ctrl.state.selectionId, 'p1-b');
+    });
+
+    test(
+      'a failed switch cannot roll back edits made during issuance',
+      () async {
+        useMemorySecrets();
+        final (core, ctrl) = delayedSwitch();
+        final switching = ctrl.selectLocation('p1-b');
+        await ctrl.setRefreshHours('p1', 12);
+        ctrl.requests.single.completeError(StateError('refused'));
+        await switching;
+        expect(core.calls, isEmpty);
+        expect(ctrl.state.switching, isFalse);
+        expect(ctrl.state.selectionId, 'p1-a');
+        expect(ctrl.state.active!.refreshHours, 12);
+        expect((await ProfileStore.load()).single.refreshHours, 12);
+      },
+    );
+
+    for (final target in ['p1-a', 'p1-b']) {
+      test(
+        'a late failure switching to p1-b cannot clear a newer switch to $target',
+        () async {
+          final (core, ctrl) = delayedSwitch();
+          final first = ctrl.selectLocation('p1-b');
+          final next = ctrl.selectLocation(target);
+          ctrl.requests.first.completeError(StateError('superseded'));
+          await first;
+          final pending = ctrl.state;
+          ctrl.requests.last.complete(pending.active!);
+          await next;
+          expect(pending.switching, isTrue);
+          expect(pending.notice, isNull);
+          expect(core.calls, ['reload']);
+          expect(ctrl.state.selectionId, target);
+        },
+      );
+    }
 
     test('a stale poll cannot revoke or reload another profile', () async {
       final (core, ctrl) = harness(VpnStatus.connected);

@@ -75,6 +75,9 @@ class ProfilesState {
 
   String? get selectionId => selectedGroup?.id ?? selectedLocation?.id;
 
+  bool matchesSelection(Profile? profile, String? id) =>
+      identical(active, profile) && selectionId == id;
+
   List<Location> get selectedGroupMembers {
     final g = selectedGroup;
     if (g == null) return const [];

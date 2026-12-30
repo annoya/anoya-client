@@ -62,6 +62,22 @@ void main() {
     },
   );
 
+  test('a late disconnect reason cannot leak into a new session', () async {
+    final reply = Completer<String>();
+    final core = _FakeCore(reason: '')..delayedReason = reply;
+    final c = boot(core);
+    core.emit(VpnStatus.connected);
+    core.emit(VpnStatus.disconnected);
+    await pumpEventQueue();
+    expect(core.reasonRequests, 1);
+    core.emit(VpnStatus.connecting);
+    core.emit(VpnStatus.connected);
+    await pumpEventQueue();
+    reply.complete('old session');
+    await pumpEventQueue();
+    expect(c.read(profilesControllerProvider).error, isNull);
+  });
+
   test('a stop the user asked for is not an error', () async {
     final core = _FakeCore(reason: 'whatever the system kept');
     final c = boot(core);
@@ -149,6 +165,8 @@ class _FakeCore extends VpnCore {
   _FakeCore({required this.reason});
 
   final String reason;
+  Completer<String>? delayedReason;
+  int reasonRequests = 0;
   final _status = StreamController<VpnStatus>.broadcast();
   VpnStatus _current = VpnStatus.disconnected;
 
@@ -164,7 +182,10 @@ class _FakeCore extends VpnCore {
   Stream<VpnStatus> statusStream() => _status.stream;
 
   @override
-  Future<String> lastDisconnectError() async => reason;
+  Future<String> lastDisconnectError() {
+    reasonRequests++;
+    return delayedReason?.future ?? Future.value(reason);
+  }
 
   @override
   Future<void> load(NormConfig config) async {}

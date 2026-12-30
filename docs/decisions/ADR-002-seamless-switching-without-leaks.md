@@ -123,10 +123,15 @@ the user gets a dialog.
 
 Only the latest selection attempt may report failure, roll back the selection
 or finish the switch. Comparing location IDs alone misses a second attempt
-at the same location.
+at the same location. A pending configuration also belongs to the exact
+profile snapshot and selection that produced it. An edit can replace the
+profile while keeping both IDs.
 
-A refused routing or group choice restores the previous profile in memory
-and in profile storage, just like a refused location switch.
+Manual switches and live settings updates share an attempt counter. A stop
+invalidates both so an outstanding request cannot send a reload after it.
+A refused location switch restores the selection. A refused routing or group
+edit also restores the previous profile in memory and storage if the rejected
+version is still current. Rolling back a newer edit would lose user data.
 
 A connected refresh proposes a new bundle to the engine before replacing
 the accepted profile. Rejection keeps the previous comparison baseline so
@@ -293,8 +298,10 @@ never gave it to the tunnel" can be told apart from "it went out both ways".
   dials on Apple.
 - `shared/apple/PacketTunnelProvider.swift` — `applyNetworkSettings`
   (start only) and the `reload:` handler.
-- `lib/state/profiles/profiles_controller.dart` — `_applySelection`, and
-  `maybeReapply` (the background poll takes the same reload-only path).
+- `lib/state/profiles/connection_controller.dart` — manual switches, live
+  settings updates and rollback.
+- `lib/state/profiles/profiles_controller.dart` — `maybeReapply` for the
+  background poll.
 - `lib/core/mihomo_tun_config.dart` — identical `tun`/`dns` sections,
   `disable-icmp-forwarding`, `store-fake-ip`, `ipv6`.
 - Tests: `test/hot_switch_test.dart` (group `leak invariants`),
