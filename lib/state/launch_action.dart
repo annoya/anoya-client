@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/network_extension_core.dart';
+import '../core/vpn/network_extension_core.dart';
 import '../core/parsers/qr_payload.dart';
 
 const kLaunchServerPicker = 'server_picker';

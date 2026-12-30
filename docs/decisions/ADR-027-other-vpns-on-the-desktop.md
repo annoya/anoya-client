@@ -117,7 +117,7 @@ checked on Windows with NetBird.
 
 - `lib/core/routing_prefs.dart` — `dnsProtection`, `withLanDirect`, `withinLan`.
 - `lib/core/mihomo_tun_config.dart` — `strictRoute`.
-- `lib/core/network_extension_core.dart`, `lib/core/effective_config.dart`.
+- `lib/core/vpn/network_extension_core.dart`, `lib/core/effective_config.dart`.
 - `lib/features/dns_settings_screen.dart`.
 - `lib/core/amnezia/secondary_config.dart` — `allowedIpsRouting`, `xrayRouting`.
 - `lib/core/amnezia/amnezia_source.dart` — routing set on issue.

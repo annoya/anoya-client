@@ -104,7 +104,7 @@ recreates the tun on change. Possible later, as its own device setting.
 - `lib/core/corp_domains.dart` — `CorpDomains`, `parseCorpDomains`, `withCorpDomains`.
 - `lib/core/routing_prefs.dart` — `corpDomains` (`corp_domains`).
 - `lib/core/effective_config.dart`, `lib/core/mihomo_tun_config.dart`
-  (`corpDomains`), `lib/core/network_extension_core.dart`.
+  (`corpDomains`), `lib/core/vpn/network_extension_core.dart`.
 - `native/mihomocore/service/config_check.go` — accepted `dns` keys.
 - `lib/features/corp_domains_screen.dart`, `settings_screen.dart`.
 - `design/ui-spec.html` §12.4–12.6.

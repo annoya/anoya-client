@@ -6,11 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/app_prefs.dart';
 import '../core/routing_prefs.dart';
 import '../core/log.dart';
-import '../core/network_extension_core.dart';
-import '../core/pipe_transport.dart';
-import '../core/unix_socket_link.dart';
-import '../core/vpn_core.dart';
-import '../core/win_pipe_link.dart';
+import '../core/vpn/network_extension_core.dart';
+import '../core/vpn/pipe_transport.dart';
+import '../core/vpn/unix_socket_link.dart';
+import '../core/vpn/vpn_core.dart';
+import '../core/vpn/win_pipe_link.dart';
 import 'ready_gate.dart';
 
 final vpnCoreProvider = Provider<VpnCore>((_) {

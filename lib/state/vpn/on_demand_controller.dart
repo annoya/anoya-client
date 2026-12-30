@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/log.dart';
-import '../core/on_demand.dart';
-import '../l10n/l10n.dart';
-import 'profiles/profiles_controller.dart';
-import 'ready_gate.dart';
+import '../../core/log.dart';
+import '../../core/vpn/on_demand.dart';
+import '../../l10n/l10n.dart';
+import '../profiles/profiles_controller.dart';
+import '../ready_gate.dart';
+import 'system_settings_queue.dart';
 
 class OnDemandController extends Notifier<OnDemandPrefs> with ReadyGate {
   int _idSeq = 0;
@@ -82,15 +83,13 @@ class OnDemandController extends Notifier<OnDemandPrefs> with ReadyGate {
     await _apply(state.copyWith(rules: rules));
   }
 
-  Future<void> _systemTail = Future.value();
+  final _system = SystemSettingsQueue();
 
   Future<void> _apply(OnDemandPrefs prefs) async {
     await ready;
     state = prefs;
     await OnDemandStore.save(prefs);
-    final turn = _systemTail.then((_) => _applyToSystem());
-    _systemTail = turn.then((_) {}, onError: (_) {});
-    await turn;
+    await _system.run(_applyToSystem);
   }
 
   Future<void> _applyToSystem() async {

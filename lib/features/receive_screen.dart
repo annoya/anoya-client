@@ -9,7 +9,7 @@ import '../core/device_identity.dart';
 import '../core/device_transfer.dart';
 import '../core/ds.dart';
 import '../core/log.dart';
-import '../core/network_extension_core.dart';
+import '../core/vpn/network_extension_core.dart';
 import '../core/platform_support.dart';
 import '../core/profiles/profile.dart';
 import '../core/theme.dart';

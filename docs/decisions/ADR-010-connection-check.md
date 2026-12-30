@@ -199,8 +199,8 @@ issued seconds earlier.
   `android/app/src/main/aidl/org/anoya/vpn/ITunnel.aidl`,
   `MihomoVpnService.kt`, `VpnChannel.kt`; the desktop service's `url_test` in
   `native/mihomocore/service/service.go`.
-- App: `lib/core/connection_check.dart`,
-  `lib/state/connection_check_controller.dart`,
+- App: `lib/core/vpn/connection_check.dart`,
+  `lib/state/vpn/connection_check_controller.dart`,
   `lib/features/advanced_connection_screen.dart`, the banner in
   `lib/features/home_screen.dart`.
 - Tests: `test/connection_check_test.dart`.

@@ -4,12 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:anoya/core/control_transport.dart';
-import 'package:anoya/core/network_extension_core.dart';
+import 'package:anoya/core/vpn/control_transport.dart';
+import 'package:anoya/core/vpn/network_extension_core.dart';
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/on_demand.dart';
-import 'package:anoya/core/vpn_core.dart';
-import 'package:anoya/state/on_demand_controller.dart';
+import 'package:anoya/core/vpn/on_demand.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
+import 'package:anoya/state/vpn/on_demand_controller.dart';
 import 'package:anoya/state/profiles/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
 

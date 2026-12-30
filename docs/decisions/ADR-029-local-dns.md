@@ -117,7 +117,7 @@ geosite is not worth that.
   `_planParts` (`directNames`).
 - `lib/core/routing_prefs.dart` — `localDns` (`local_dns`);
   `lib/core/norm_config.dart`, `lib/core/effective_config.dart`,
-  `lib/core/network_extension_core.dart`.
+  `lib/core/vpn/network_extension_core.dart`.
 - `native/mihomocore/service/config_check.go` — accepted `dns` keys.
 - `lib/features/dns_settings_screen.dart`, `settings_screen.dart`.
 - `design/ui-spec.html` §3.3–3.3b, §12.7.

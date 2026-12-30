@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/vpn_core.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
 import 'package:anoya/state/providers.dart';
-import 'package:anoya/state/session.dart';
+import 'package:anoya/state/vpn/session.dart';
 
 void main() {
   Future<SessionState> settle(ProviderContainer c) async {
@@ -40,6 +40,27 @@ void main() {
       reason: 'opening the app is not when the tunnel came up',
     );
   });
+
+  test(
+    'resume picks up a new system start time without a status event',
+    () async {
+      final old = Completer<DateTime?>();
+      final since = DateTime.now().subtract(const Duration(minutes: 5));
+      final core = _Core(VpnStatus.connected, since)..pending = old;
+      final c = ProviderContainer(
+        overrides: [vpnCoreProvider.overrideWithValue(core)],
+      );
+      addTearDown(c.dispose);
+      final session = c.read(tunnelSessionProvider.notifier);
+      core.pending = null;
+      session.refreshClock();
+      await pumpEventQueue();
+      expect(c.read(tunnelSessionProvider).startedAt, since);
+      old.complete(since.subtract(const Duration(hours: 2)));
+      await pumpEventQueue();
+      expect(c.read(tunnelSessionProvider).startedAt, since);
+    },
+  );
 
   test('a previous session cannot replace the new connection time', () async {
     final old = Completer<DateTime?>();

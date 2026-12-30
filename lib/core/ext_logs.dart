@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 
 import '../l10n/l10n.dart';
-import 'control_transport.dart';
+import 'vpn/control_transport.dart';
 import 'log.dart';
-import 'network_extension_core.dart';
+import 'vpn/network_extension_core.dart';
 
 ControlTransport get _control => NetworkExtensionCore.control;
 

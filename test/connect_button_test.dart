@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anoya/core/theme.dart';
-import 'package:anoya/core/vpn_core.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
 import 'package:anoya/features/home_widgets.dart';
 import 'package:anoya/l10n/l10n.dart';
 

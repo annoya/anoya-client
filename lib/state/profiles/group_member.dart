@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/mihomo_tun_config.dart';
-import '../../core/network_extension_core.dart';
+import '../../core/vpn/network_extension_core.dart';
 import 'profiles_controller.dart';
-import '../session.dart';
+import '../vpn/session.dart';
 
 final groupMemberProvider = StreamProvider<String>((ref) async* {
   final profiles = ref.watch(profilesControllerProvider);

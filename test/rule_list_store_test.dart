@@ -7,7 +7,7 @@ import 'package:anoya/core/clash_plan.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/profiles/profile.dart';
 import 'package:anoya/core/rule_list_store.dart';
-import 'package:anoya/core/vpn_core.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
 import 'package:anoya/state/profiles/provider_rule_lists.dart';
 
 void main() {

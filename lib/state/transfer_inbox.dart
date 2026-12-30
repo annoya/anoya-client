@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/connection_check.dart';
+import '../core/vpn/connection_check.dart';
 import '../core/device_transfer.dart';
 import '../core/routing_prefs.dart';
 import '../core/rule_set.dart';
-import 'connection_check_controller.dart';
+import 'vpn/connection_check_controller.dart';
 import 'profiles/profiles_controller.dart';
 import 'providers.dart';
 import 'routing_status.dart';

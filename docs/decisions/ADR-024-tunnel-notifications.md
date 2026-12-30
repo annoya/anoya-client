@@ -96,7 +96,7 @@ Apple resources drifts.
 ## Where It Lives
 
 - `native/mihomocore/engine/watchdog.go` — `silenceEpisode`, `ServerSilent`
-- `lib/core/tunnel_notice.dart`, `lib/core/network_extension_core.dart`,
+- `lib/core/vpn/tunnel_notice.dart`, `lib/core/vpn/network_extension_core.dart`,
   `lib/state/launch_action.dart`, `lib/features/home_screen.dart`
 - `android/app/src/main/kotlin/org/anoya/vpn/MihomoVpnService.kt`,
   `MainActivity.kt`, `VpnChannel.kt`, `TunnelFiles.kt`,
@@ -104,7 +104,7 @@ Apple resources drifts.
 - `shared/apple/PacketTunnelProvider.swift`, `shared/apple/VPNManager.swift`,
   `shared/apple/VpnChannel.swift` (`TunnelNotifications`)
 - `native/mihomocore/service/service.go` (`watchSilence`, `noticeStartFailed`),
-  `lib/core/pipe_transport.dart`, `lib/state/desktop_notices.dart`,
+  `lib/core/vpn/pipe_transport.dart`, `lib/state/desktop_notices.dart`,
   `windows/runner/tray_icon.cpp`, `linux/runner/notifier.cc`
 - `test/tunnel_notice_test.dart`, `test/desktop_notices_test.dart`,
   `native/mihomocore/engine/watchdog_test.go`,

@@ -1,4 +1,4 @@
-import '../l10n/l10n.dart';
+import '../../l10n/l10n.dart';
 
 Map<String, String> tunnelNotice({
   required String configuration,

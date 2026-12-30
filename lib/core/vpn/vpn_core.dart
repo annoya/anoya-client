@@ -1,4 +1,4 @@
-import 'norm_config.dart';
+import '../norm_config.dart';
 import 'on_demand.dart';
 
 enum VpnStatus { disconnected, connecting, connected, error }

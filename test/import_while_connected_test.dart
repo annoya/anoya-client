@@ -8,13 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anoya/core/json_file_store.dart';
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/on_demand.dart';
+import 'package:anoya/core/vpn/on_demand.dart';
 import 'package:anoya/core/profiles/profile.dart';
-import 'package:anoya/core/vpn_core.dart';
-import 'package:anoya/state/on_demand_controller.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
+import 'package:anoya/state/vpn/on_demand_controller.dart';
 import 'package:anoya/state/profiles/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
-import 'package:anoya/state/session.dart';
+import 'package:anoya/state/vpn/session.dart';
 import 'support/memory_secrets.dart';
 
 void main() {

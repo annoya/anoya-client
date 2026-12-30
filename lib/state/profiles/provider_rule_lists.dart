@@ -4,7 +4,7 @@ import '../../core/log.dart';
 import '../../core/norm_config.dart';
 import '../../core/profiles/profile.dart';
 import '../../core/rule_list_store.dart';
-import '../../core/vpn_core.dart';
+import '../../core/vpn/vpn_core.dart';
 import 'profiles_controller.dart';
 
 const kListsWaitForTunnel = Duration(seconds: 30);

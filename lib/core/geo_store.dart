@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'download.dart';
 import 'log.dart';
-import 'network_extension_core.dart';
+import 'vpn/network_extension_core.dart';
 import 'routing_prefs.dart';
 
 class GeoStatus {

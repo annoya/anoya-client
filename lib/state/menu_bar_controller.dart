@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/menu_bar.dart';
 import '../core/profiles/profile.dart';
-import '../core/vpn_core.dart';
+import '../core/vpn/vpn_core.dart';
 import '../l10n/l10n.dart';
 import 'profiles/profiles_controller.dart';
-import 'session.dart';
+import 'vpn/session.dart';
 
 final menuBarProvider = Provider<MenuBar>((ref) {
   final menu = MenuBar();

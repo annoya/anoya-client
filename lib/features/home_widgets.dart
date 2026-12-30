@@ -9,11 +9,11 @@ import '../core/ds.dart';
 import '../core/mihomo_tun_config.dart';
 import '../core/norm_config.dart';
 import '../core/theme.dart';
-import '../core/vpn_core.dart';
+import '../core/vpn/vpn_core.dart';
 import '../l10n/l10n.dart';
-import '../state/on_demand_controller.dart';
+import '../state/vpn/on_demand_controller.dart';
 import '../state/profiles/profiles_controller.dart';
-import '../state/session.dart';
+import '../state/vpn/session.dart';
 
 class StatusLabel extends ConsumerStatefulWidget {
   const StatusLabel({super.key});

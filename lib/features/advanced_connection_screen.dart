@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/connection_check.dart';
+import '../core/vpn/connection_check.dart';
 import '../core/ds.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
 import '../l10n/l10n.dart';
-import '../state/connection_check_controller.dart';
-import '../state/session.dart';
+import '../state/vpn/connection_check_controller.dart';
+import '../state/vpn/session.dart';
 
 class AdvancedConnectionScreen extends ConsumerWidget {
   const AdvancedConnectionScreen({super.key});

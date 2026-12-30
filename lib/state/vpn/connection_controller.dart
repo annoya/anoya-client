@@ -1,4 +1,4 @@
-part of 'profiles_controller.dart';
+part of '../profiles/profiles_controller.dart';
 
 final class ConnectionController {
   ConnectionController._(this._profiles, this.ref, this._read, this._publish);

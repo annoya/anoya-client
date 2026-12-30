@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'geo_store.dart';
 import 'log.dart';
-import 'network_extension_core.dart';
+import 'vpn/network_extension_core.dart';
 
 class GeositeCategory {
   const GeositeCategory(this.name, this.domainCount);

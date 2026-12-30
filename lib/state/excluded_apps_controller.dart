@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/android_apps.dart';
 import 'ready_gate.dart';
-import 'session.dart';
+import 'vpn/session.dart';
 
 @immutable
 class ExcludedApps {

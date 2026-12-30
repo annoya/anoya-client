@@ -18,6 +18,7 @@ import 'state/launch_action.dart';
 import 'state/menu_bar_controller.dart';
 import 'state/profiles/profiles_controller.dart';
 import 'state/providers.dart';
+import 'state/vpn/session.dart';
 
 class VpnApp extends ConsumerStatefulWidget {
   const VpnApp({super.key});
@@ -42,7 +43,7 @@ class _VpnAppState extends ConsumerState<VpnApp> {
     ref.read(cloudSyncProvider);
     SecretStore.instance.usingFile.addListener(_secretsInFile);
     _lifecycle = AppLifecycleListener(onResume: _resumed);
-    _resumed();
+    _checkLaunch();
   }
 
   @override
@@ -53,6 +54,11 @@ class _VpnAppState extends ConsumerState<VpnApp> {
   }
 
   void _resumed() {
+    ref.read(tunnelSessionProvider.notifier).refreshClock();
+    _checkLaunch();
+  }
+
+  void _checkLaunch() {
     _logLastDisconnect();
     ref.read(launchActionProvider.notifier).check();
   }

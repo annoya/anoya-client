@@ -7,7 +7,7 @@ import '../core/platform_support.dart';
 import '../core/ui.dart';
 import '../l10n/l10n.dart';
 import '../state/providers.dart';
-import '../state/session.dart';
+import '../state/vpn/session.dart';
 import 'corp_domains_screen.dart';
 
 const _custom = '__custom__';

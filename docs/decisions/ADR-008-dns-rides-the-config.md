@@ -290,7 +290,7 @@ A user-facing override on top remains open — it would slot into the same
 - Persistence and plumbing: `lib/core/profiles/profile.dart`,
   `lib/core/norm_config.dart`, `lib/core/profiles/config_source.dart`,
   `lib/state/profiles/profiles_controller.dart`,
-  `lib/core/network_extension_core.dart`
+  `lib/core/vpn/network_extension_core.dart`
 - Bundle schema: `anoya-web-panel/shared/normconfig/normconfig.go` (`Bundle.DNS`)
 - The fake-address file across restarts:
   `native/mihomocore/engine/cachefile.go`

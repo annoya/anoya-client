@@ -4,18 +4,18 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
-import 'app_version.dart';
-import 'clash_plan.dart';
+import '../app_version.dart';
+import '../clash_plan.dart';
 import 'connection_check.dart';
 import 'control_transport.dart';
-import 'dns_plan.dart';
-import 'geosite_lists.dart';
-import 'log.dart';
-import 'mihomo_tun_config.dart';
-import 'norm_config.dart';
+import '../dns_plan.dart';
+import '../geosite_lists.dart';
+import '../log.dart';
+import '../mihomo_tun_config.dart';
+import '../norm_config.dart';
 import 'on_demand.dart';
-import 'platform_support.dart';
-import 'rule_list_store.dart';
+import '../platform_support.dart';
+import '../rule_list_store.dart';
 import 'tunnel_notice.dart';
 import 'vpn_core.dart';
 
@@ -31,7 +31,6 @@ class NetworkExtensionCore implements VpnCore {
   }
 
   static ControlTransport _transport = ChannelTransport();
-  static ControlTransport get _control => _transport;
 
   static ControlTransport get control => _transport;
 
@@ -66,7 +65,7 @@ class NetworkExtensionCore implements VpnCore {
         : '${routing.mode}, ${routing.rules.length} rule(s)';
     Log.i('NE connect: selection=$locationId routing=$routingDesc');
     try {
-      await _control.invoke<void>('start', {
+      await control.invoke<void>('start', {
         'config': yaml,
         'notice': rendered['notice'],
         'log_enabled': Log.enabled,
@@ -82,7 +81,7 @@ class NetworkExtensionCore implements VpnCore {
     final rendered = await _render(config, locationId);
     if (rendered == null) throw StateError('unknown location $locationId');
     Log.i('NE hot reload: location=$locationId');
-    final unsaved = await _control.invoke<String>('reload', {
+    final unsaved = await control.invoke<String>('reload', {
       ...rendered,
       'log_enabled': Log.enabled,
     });
@@ -95,7 +94,7 @@ class NetworkExtensionCore implements VpnCore {
   Future<void> disconnect() async {
     _startRun++;
     try {
-      final failure = await _control.invoke<String>('stop');
+      final failure = await control.invoke<String>('stop');
       if (failure != null && failure.isNotEmpty) Log.e('NE stop', failure);
     } on PlatformException catch (e) {
       Log.e('NE stop failed', e.message ?? e.code);
@@ -112,7 +111,7 @@ class NetworkExtensionCore implements VpnCore {
   }) async {
     final rendered = await _render(config, locationId);
     try {
-      final armed = await _control.invoke<bool>('set_on_demand', {
+      final armed = await control.invoke<bool>('set_on_demand', {
         'enabled': prefs.armed,
         'rules': prefs.rules.map((r) => r.toChannel()).toList(),
         'disconnect_on_sleep': prefs.disconnectOnSleep,
@@ -134,7 +133,7 @@ class NetworkExtensionCore implements VpnCore {
     final rendered = await _render(config, locationId);
     if (rendered == null) return;
     try {
-      await _control.invoke<void>('sync_config', {
+      await control.invoke<void>('sync_config', {
         ...rendered,
         'log_enabled': Log.enabled,
       });
@@ -148,7 +147,7 @@ class NetworkExtensionCore implements VpnCore {
   @override
   Future<void> removeSystemProfile() async {
     try {
-      await _control.invoke<void>('remove_profile');
+      await control.invoke<void>('remove_profile');
       Log.i('system VPN profile removed');
     } on PlatformException catch (e) {
       Log.e('NE remove_profile failed', e.message ?? e.code);
@@ -245,7 +244,7 @@ class NetworkExtensionCore implements VpnCore {
   @override
   Future<String> urlTest(String url, Duration timeout) async {
     try {
-      final res = await _control.invoke<String>('url_test', {
+      final res = await control.invoke<String>('url_test', {
         'url': url,
         'timeout_ms': timeout.inMilliseconds,
       });
@@ -262,7 +261,7 @@ class NetworkExtensionCore implements VpnCore {
   Future<void> setAutoConnect(bool enabled) async {
     if (!supportsBootAutoConnect) return;
     try {
-      await _control.invoke<void>('set_auto_connect', {'enabled': enabled});
+      await control.invoke<void>('set_auto_connect', {'enabled': enabled});
     } on PlatformException catch (e) {
       Log.e('NE set_auto_connect failed', e.message ?? e.code);
     } on MissingPluginException {
@@ -270,36 +269,35 @@ class NetworkExtensionCore implements VpnCore {
     }
   }
 
-  @override
-  Future<String> proxyBytes() async {
+  static Future<T?> _query<T>(
+    String method, [
+    Map<String, Object?>? args,
+  ]) async {
     try {
-      return await _control.invoke<String>('proxy_bytes') ?? '0:0';
+      return await control.invoke<T>(method, args);
     } on PlatformException catch (e) {
-      Log.e('NE proxy_bytes failed', e.message ?? e.code);
-      return '0:0';
+      Log.e('NE $method failed', e.message ?? e.code);
+      return null;
     } on MissingPluginException {
-      return '0:0';
+      return null;
     }
   }
 
   @override
+  Future<String> proxyBytes() async =>
+      await _query<String>('proxy_bytes') ?? '0:0';
+
+  @override
   Future<DateTime?> connectedSince() async {
-    try {
-      final epoch = await _control.invoke<double>('connected_since');
-      if (epoch == null || epoch <= 0) return null;
-      return DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round());
-    } on PlatformException catch (e) {
-      Log.e('NE connected_since failed', e.message ?? e.code);
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
+    final epoch = await _query<double>('connected_since');
+    if (epoch == null || epoch <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round());
   }
 
   @override
   Future<String> lastDisconnectError() async {
     try {
-      return await _control.invoke<String>('disconnect_error') ?? '';
+      return await control.invoke<String>('disconnect_error') ?? '';
     } on PlatformException catch (e) {
       if (e.code == 'service_unavailable') return e.message ?? e.code;
       Log.e('NE disconnect_error failed', e.message ?? e.code);
@@ -309,30 +307,10 @@ class NetworkExtensionCore implements VpnCore {
     }
   }
 
-  static Future<String> groupMember(String group) async {
-    try {
-      final res = await _control.invoke<String>('group_member', {
-        'group': group,
-      });
-      return res ?? '';
-    } on PlatformException catch (e) {
-      Log.e('NE group_member failed', e.message ?? e.code);
-      return '';
-    } on MissingPluginException {
-      return '';
-    }
-  }
+  static Future<String> groupMember(String group) async =>
+      await _query<String>('group_member', {'group': group}) ?? '';
 
-  static Future<String?> sharedDir() async {
-    try {
-      return await _control.invoke<String>('shared_dir');
-    } on PlatformException catch (e) {
-      Log.e('NE shared_dir failed', e.message ?? e.code);
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
-  }
+  static Future<String?> sharedDir() => _query<String>('shared_dir');
 
   VpnStatus _mapStatus(String? s) {
     switch (s) {

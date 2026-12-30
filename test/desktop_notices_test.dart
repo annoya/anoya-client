@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/vpn_core.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
 import 'package:anoya/state/desktop_notices.dart';
 import 'package:anoya/state/launch_action.dart';
 import 'package:anoya/state/providers.dart';

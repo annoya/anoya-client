@@ -73,9 +73,11 @@ once: a connect/disconnect loop several times a second (`VPNManager.setOnDemand`
 not from when the app first saw the tunnel: the system switch or an on-demand
 rule may have raised it long before the app opened. The app's own sighting
 stands in until the system answers, and stays if it cannot
-(`lib/state/session.dart`). The start time and the reason for an unexpected
+(`lib/state/vpn/session.dart`). The start time and the reason for an unexpected
 stop can arrive after another session has started. Only replies for the
-current session may update the clock or surface an error.
+current session may update the clock or surface an error. On resume, a connected
+client checks the start time again because a reconnect in the background can
+leave the observed status unchanged.
 
 **Removing the last configuration removes the system VPN profile,** so the user
 is never left with an entry in System Settings that can still auto-start.
@@ -106,7 +108,8 @@ and unlike Apple there are no rules to arm it with. Settings → Connection carr
 service's directory, and the service consults it at boot, when there is no app
 to ask. It is not a memory of the last session: connecting and disconnecting
 answer "now", the switch answers "every time this machine starts", and neither
-touches the other.
+touches the other. Service updates run in order so an earlier enable cannot
+finish after a later disable and arm the next boot.
 
 The first implementation had no switch and started the tunnel whenever a saved
 config existed. That config is written on every sync of the selection, so a
@@ -179,19 +182,19 @@ affects it, and a second write path is one more thing to keep in step.
 
 ## Where It Lives
 
-- `lib/core/on_demand.dart` — the model, `statusLabel`, `armed`,
+- `lib/core/vpn/on_demand.dart` — the model, `statusLabel`, `armed`,
   `awaitingFirstConnect`.
-- `lib/state/on_demand_controller.dart` — preferences, the update queue and
+- `lib/state/vpn/on_demand_controller.dart` — preferences, the update queue and
   the armed status reported by the system.
 - `lib/state/profiles/profiles_controller.dart` — preparing the active
   configuration and applying it through `VpnCore` while the request is current.
-- `lib/state/session.dart` — platform status, session time and unexpected stops.
+- `lib/state/vpn/session.dart` — platform status, session time and unexpected stops.
 - `lib/features/on_demand_screen.dart` and the rule/value screens.
 - `shared/apple/VPNManager.swift` — `setOnDemand`, rule compilation,
   `persist` into `providerConfiguration`, `exclusively` (the write queue).
 - `lib/features/home_screen.dart` — the `Auto` chip and the explanatory
   banner.
-- `lib/state/auto_connect_controller.dart` and the switch in
+- `lib/state/vpn/auto_connect_controller.dart` and the switch in
   `lib/features/settings_screen.dart` — Windows and Linux.
 - `native/mihomocore/service/service.go` — `set_auto_connect` and
   `StartSaved`, the only path that raises a tunnel with no app running.

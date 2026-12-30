@@ -235,7 +235,7 @@ The rules below exist because each was learned the expensive way.
 ### Client
 
 The engine is mihomo. The state layer reaches it through `VpnCore`
-(`lib/core/vpn_core.dart`), whose one real implementation is
+(`lib/core/vpn/vpn_core.dart`), whose one real implementation is
 `NetworkExtensionCore`: on macOS and iOS a `NEPacketTunnelProvider` with the
 engine linked in as a Go c-archive, on Android a `VpnService` with the engine
 in-process, on Windows a service (`native/mihomocore/cmd/tunnel-service`)

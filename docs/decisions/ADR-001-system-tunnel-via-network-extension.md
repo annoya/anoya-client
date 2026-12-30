@@ -227,7 +227,7 @@ throughput ever matters; until then gVisor is the stack that is known to work.
 - `shared/apple/VPNManager.swift`, `VpnChannel.swift` — the host side.
 - `native/mihomocore/` — the Go module, its C surface and the
   xcframework build script.
-- `lib/core/network_extension_core.dart` — the `VpnCore` implementation.
+- `lib/core/vpn/network_extension_core.dart` — the `VpnCore` implementation.
 - `lib/core/mihomo_tun_config.dart` — config rendering, unit-tested.
 - `native/mihomocore/service/` — the Windows and Linux service;
   `cmd/tunnel-service/` its SCM and systemd hosts;

@@ -1,5 +1,5 @@
-import '../l10n/l10n.dart';
-import 'json_file_store.dart';
+import '../../l10n/l10n.dart';
+import '../json_file_store.dart';
 
 class ConnectionCheckPrefs {
   const ConnectionCheckPrefs({

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import 'control_transport.dart';
-import 'log.dart';
+import '../log.dart';
 
 abstract class PipeLink {
   Future<void> connect();

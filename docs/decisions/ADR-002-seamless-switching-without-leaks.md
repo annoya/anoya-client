@@ -298,7 +298,7 @@ never gave it to the tunnel" can be told apart from "it went out both ways".
   dials on Apple.
 - `shared/apple/PacketTunnelProvider.swift` — `applyNetworkSettings`
   (start only) and the `reload:` handler.
-- `lib/state/profiles/connection_controller.dart` — manual switches, live
+- `lib/state/vpn/connection_controller.dart` — manual switches, live
   settings updates and rollback.
 - `lib/state/profiles/profiles_controller.dart` — `maybeReapply` for the
   background poll.

@@ -16,7 +16,7 @@ import '../../core/effective_config.dart';
 import '../../core/geo_store.dart';
 import '../../core/log.dart';
 import '../../core/norm_config.dart';
-import '../../core/on_demand.dart';
+import '../../core/vpn/on_demand.dart';
 import '../../core/parsers/subscription.dart' show parseImportInput;
 import '../../core/profiles/profile.dart';
 import '../../core/profiles/profile_import.dart';
@@ -24,23 +24,23 @@ import '../../core/profiles/profile_refresh.dart';
 import '../../core/profiles/profile_store.dart';
 import '../../core/routing_prefs.dart';
 import '../../core/rule_list_store.dart';
-import '../../core/vpn_core.dart';
+import '../../core/vpn/vpn_core.dart';
 import '../../l10n/l10n.dart';
 import '../favorites_controller.dart';
-import '../on_demand_controller.dart';
+import '../vpn/on_demand_controller.dart';
 import 'profile_polling.dart';
 import 'profiles_state.dart';
 import 'provider_rule_lists.dart';
 import '../providers.dart';
 import '../ready_gate.dart';
 import '../routing_status.dart';
-import '../session.dart';
+import '../vpn/session.dart';
 
 export 'profile_polling.dart' show kConfigPollInterval, kReapplyMinGap;
 export 'profiles_state.dart';
 export 'provider_rule_lists.dart' show kListsWaitForTunnel;
 
-part 'connection_controller.dart';
+part '../vpn/connection_controller.dart';
 
 const kTunnelStartGrace = Duration(seconds: 3);
 

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/vpn_core.dart';
-import 'profiles/profiles_controller.dart';
-import 'providers.dart';
+import '../../core/vpn/vpn_core.dart';
+import '../profiles/profiles_controller.dart';
+import '../providers.dart';
 
 class SessionState {
   const SessionState({
@@ -37,11 +37,15 @@ class SessionController extends Notifier<SessionState> {
     });
     _stopExpected = false;
     final status = core.status;
-    if (status == VpnStatus.connected) unawaited(_askTheSystem(++_revision));
+    if (status == VpnStatus.connected) unawaited(_readStartTime(++_revision));
     return SessionState(
       status: status,
       startedAt: status == VpnStatus.connected ? DateTime.now() : null,
     );
+  }
+
+  void refreshClock() {
+    if (state.connected) unawaited(_readStartTime(++_revision));
   }
 
   void beginConnect() {
@@ -63,7 +67,7 @@ class SessionController extends Notifier<SessionState> {
         status: status,
         startedAt: state.startedAt ?? DateTime.now(),
       );
-      unawaited(_askTheSystem(revision));
+      unawaited(_readStartTime(revision));
       return;
     }
     state = SessionState(status: status);
@@ -84,7 +88,7 @@ class SessionController extends Notifier<SessionState> {
     );
   }
 
-  Future<void> _askTheSystem(int revision) async {
+  Future<void> _readStartTime(int revision) async {
     final since = await ref.read(vpnCoreProvider).connectedSince();
     if (!ref.mounted ||
         revision != _revision ||

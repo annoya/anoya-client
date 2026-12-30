@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'log.dart';
-import 'network_extension_core.dart';
+import 'vpn/network_extension_core.dart';
 import 'platform_support.dart';
 
 class AndroidApp {

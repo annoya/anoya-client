@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/log.dart';
-import '../core/network_extension_core.dart';
-import '../core/tunnel_notice.dart';
+import '../core/vpn/network_extension_core.dart';
+import '../core/vpn/tunnel_notice.dart';
 import 'launch_action.dart';
 import 'profiles/profiles_controller.dart';
 

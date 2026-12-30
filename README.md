@@ -72,7 +72,7 @@ Builds for every release are on the
 
 | Path | What it is |
 |---|---|
-| `lib/` | The Flutter app. Screens and state reach the tunnel only through `VpnCore` (`lib/core/vpn_core.dart`). |
+| `lib/` | The Flutter app. Screens and state reach the tunnel only through `VpnCore` (`lib/core/vpn/vpn_core.dart`). |
 | `native/mihomocore/` | The Go engine wrapper: an xcframework for Apple, an AAR for Android, a tunnel service for Windows and Linux. |
 | `shared/apple/` | The Network Extension and the app's VPN glue, shared by iOS and macOS. |
 | `native/libagw/` | The gateway library for `vpn://` keys (a submodule). |

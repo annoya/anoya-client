@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'geo_store.dart';
 import 'geosite_index.dart';
 import 'log.dart';
-import 'network_extension_core.dart';
+import 'vpn/network_extension_core.dart';
 import 'norm_config.dart';
 
 class GeositeFiles {

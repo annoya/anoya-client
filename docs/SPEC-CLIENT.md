@@ -155,7 +155,7 @@ know which of the two systems runs it.
 ### 3.1 The `VpnCore` seam
 
 Screens and state never talk to the platform directly; they go through
-`VpnCore` (`lib/core/vpn_core.dart`), which tests replace with a fake:
+`VpnCore` (`lib/core/vpn/vpn_core.dart`), which tests replace with a fake:
 
 | Member | Purpose |
 |---|---|
@@ -339,7 +339,7 @@ Works only while the extension runs.
 | Slow client | a full outbound queue (64) disconnects it |
 
 Names are shared with the installer / packaging and Dart
-(`lib/core/win_pipe_link.dart`, `lib/core/unix_socket_link.dart`); change them
+(`lib/core/vpn/win_pipe_link.dart`, `lib/core/vpn/unix_socket_link.dart`); change them
 together.
 
 | Method | Args | Result |

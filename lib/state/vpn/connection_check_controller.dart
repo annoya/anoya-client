@@ -3,15 +3,15 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/connection_check.dart';
-import '../core/log.dart';
-import '../core/mihomo_tun_config.dart' show kGroupName;
-import '../core/network_extension_core.dart';
-import '../core/vpn_core.dart';
-import 'profiles/group_member.dart';
-import 'profiles/profiles_controller.dart';
-import 'providers.dart';
-import 'ready_gate.dart';
+import '../../core/vpn/connection_check.dart';
+import '../../core/log.dart';
+import '../../core/mihomo_tun_config.dart' show kGroupName;
+import '../../core/vpn/network_extension_core.dart';
+import '../../core/vpn/vpn_core.dart';
+import '../profiles/group_member.dart';
+import '../profiles/profiles_controller.dart';
+import '../providers.dart';
+import '../ready_gate.dart';
 
 class ConnectionCheckState {
   const ConnectionCheckState({

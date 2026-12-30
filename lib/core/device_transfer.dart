@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import 'cloud_sync.dart';
-import 'connection_check.dart';
+import 'vpn/connection_check.dart';
 import 'log.dart';
 import 'profiles/profile_store.dart';
 import 'routing_prefs.dart';

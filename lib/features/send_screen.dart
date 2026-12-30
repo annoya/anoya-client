@@ -8,11 +8,11 @@ import '../core/ds.dart';
 import '../core/log.dart';
 import '../core/rule_set.dart';
 import '../core/ui.dart';
-import '../core/vpn_core.dart';
+import '../core/vpn/vpn_core.dart';
 import '../l10n/l10n.dart';
 import '../state/profiles/profiles_controller.dart';
 import '../state/providers.dart';
-import '../state/session.dart';
+import '../state/vpn/session.dart';
 import 'config/config_parts.dart';
 import 'qr_scan_screen.dart';
 

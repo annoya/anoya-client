@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'download.dart';
 import 'log.dart';
-import 'network_extension_core.dart';
+import 'vpn/network_extension_core.dart';
 import 'norm_config.dart';
 
 class RuleListStatus {

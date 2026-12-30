@@ -7,14 +7,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anoya/core/json_file_store.dart';
 import 'package:anoya/core/norm_config.dart';
-import 'package:anoya/core/on_demand.dart';
+import 'package:anoya/core/vpn/on_demand.dart';
 import 'package:anoya/core/platform_support.dart';
 import 'package:anoya/core/theme.dart';
-import 'package:anoya/core/vpn_core.dart';
+import 'package:anoya/core/vpn/vpn_core.dart';
 import 'package:anoya/core/win_login_item.dart';
 import 'package:anoya/features/settings_screen.dart';
-import 'package:anoya/state/auto_connect_controller.dart';
+import 'package:anoya/state/vpn/auto_connect_controller.dart';
 import 'package:anoya/state/providers.dart';
 import 'package:anoya/l10n/l10n.dart';
 
@@ -94,6 +95,27 @@ void main() {
       expect(core.autoConnect, isTrue);
     });
 
+    test('a slow enable cannot overtake a later disable', () async {
+      final core = _SlowCore();
+      final c = ProviderContainer(
+        overrides: [vpnCoreProvider.overrideWithValue(core)],
+      );
+      addTearDown(c.dispose);
+      final controller = c.read(autoConnectProvider.notifier);
+      final enable = controller.set(true);
+      await core.started.future;
+      final saved = JsonFileStore.saved.firstWhere(
+        (f) => f == 'auto_connect.json',
+      );
+      final disable = controller.set(false);
+      await saved;
+      await pumpEventQueue();
+      expect(c.read(autoConnectProvider), isFalse);
+      core.release.complete();
+      await Future.wait([enable, disable]);
+      expect(core.autoConnect, isFalse);
+    });
+
     test('turning it off is pushed too, not just forgotten locally', () async {
       final core = _FakeCore();
       final c = ProviderContainer(
@@ -148,6 +170,20 @@ Future<void> _pumpSettings(WidgetTester tester) async {
     ),
   );
   await tester.pump();
+}
+
+class _SlowCore extends _FakeCore {
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> setAutoConnect(bool enabled) async {
+    if (enabled) {
+      started.complete();
+      await release.future;
+    }
+    await super.setAutoConnect(enabled);
+  }
 }
 
 class _FakeCore extends VpnCore {

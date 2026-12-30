@@ -7,9 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'app_prefs.dart';
-import 'connection_check.dart';
+import 'vpn/connection_check.dart';
 import 'favorites.dart';
-import 'on_demand.dart';
+import 'vpn/on_demand.dart';
 import 'profiles/profile.dart';
 import 'profiles/profile_store.dart';
 import 'routing_prefs.dart';

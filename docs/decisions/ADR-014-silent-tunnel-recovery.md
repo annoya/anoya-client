@@ -195,6 +195,6 @@ line after `[recover]` in a real log is what confirms that a reload is enough.
 - `native/mihomocore/engine/engine.go` — `Recover`, the remembered config and
   its probe line.
 - `lib/core/mihomo_tun_config.dart` — the probe line;
-  `lib/state/connection_check_controller.dart` — re-applying it.
+  `lib/state/vpn/connection_check_controller.dart` — re-applying it.
 - `shared/apple/PacketTunnelProvider.swift`, `MihomoVpnService.kt` — the pause.
 - Tests: `native/mihomocore/engine/watchdog_test.go`.
