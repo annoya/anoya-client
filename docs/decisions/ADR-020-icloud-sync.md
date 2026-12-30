@@ -59,6 +59,7 @@ store.
   provider-routing switches, refresh interval) — and the servers themselves
   only for a pasted link or pasted subscription, which have no source to
   re-read. The receiving device fetches everything else as a refresh.
+  A new source URL supersedes any refresh of the old source (ADR-005).
 - **Per device, never sent:** the appearance — a phone in dark mode and a
   Mac in light are a choice per screen, not a setting to carry —, the active
   configuration and server, auto-connect, whether on-demand is armed or paused, disconnect-on-sleep, the

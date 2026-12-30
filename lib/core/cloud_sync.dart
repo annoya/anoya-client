@@ -219,15 +219,18 @@ Profile profileFromRecipe(Map<String, dynamic> recipe, Profile? local) {
 
 enum ProfileSyncAction { none, refresh, syncListsAndApply, applyRouting }
 
+bool profileSourceChanged(Profile? local, Profile next) =>
+    local == null ||
+    local.type != next.type ||
+    local.serverUrl != next.serverUrl ||
+    local.subscriptionUrl != next.subscriptionUrl;
+
 ProfileSyncAction profileSyncAction(
   Profile? local,
   Profile next, {
   required String? activeId,
 }) {
-  if (next.isRefreshable &&
-      (local == null ||
-          local.serverUrl != next.serverUrl ||
-          local.subscriptionUrl != next.subscriptionUrl)) {
+  if (next.isRefreshable && profileSourceChanged(local, next)) {
     return ProfileSyncAction.refresh;
   }
   if (local == null || next.id != activeId) return ProfileSyncAction.none;

@@ -181,6 +181,11 @@ Clash rendering.
 does not understand, rather than assuming the self-hosted VLESS+Reality shape.
 
 Concurrent refreshes of one profile share the fetch and its application.
+Deletion or a change of source invalidates that request. A profile restored
+under the same ID and URL starts a new fetch. The old response cannot update
+the profile or clear the newer request. Edits to local settings survive a
+refresh from the same source.
+
 Different profiles refresh independently. A failed refresh can be retried
 immediately. A management API timeout closes the request client so a stalled
 response cannot keep its socket alive.

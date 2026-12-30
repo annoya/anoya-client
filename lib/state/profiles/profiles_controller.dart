@@ -237,17 +237,27 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
   Future<void> removeProfile(String id) async {
     await ready;
     final removed = state.profileById(id);
-    if (removed != null) await configSourceFor(removed).dispose();
-    final wasActive = id == state.activeId;
-    final profiles = state.profiles.where((p) => p.id != id).toList();
-    await ProfileStore.save(profiles);
-    await ref.read(favoritesProvider.notifier).forgetProfile(id);
-    if (!wasActive) {
-      state = state.copyWith(profiles: profiles);
-      return;
+    if (removed == null) return;
+    _discardRefresh(id);
+    await configSourceFor(removed).dispose();
+    if (!ref.mounted) return;
+    final before = state;
+    final wasActive = id == before.activeId;
+    final profiles = before.profiles.where((p) => p.id != id).toList();
+    final next = wasActive
+        ? ProfilesState.restore(profiles)
+        : before.copyWith(profiles: profiles);
+    state = next;
+    try {
+      await ProfileStore.save(profiles);
+    } catch (_) {
+      if (ref.mounted && identical(state, next)) state = before;
+      rethrow;
     }
-    state = ProfilesState.restore(profiles);
-    if (profiles.isEmpty) {
+    if (!ref.mounted) return;
+    await ref.read(favoritesProvider.notifier).forgetProfile(id);
+    if (!ref.mounted || !wasActive || state.activeId != next.activeId) return;
+    if (state.profiles.isEmpty) {
       await ref.read(vpnCoreProvider).removeSystemProfile();
       await ref.read(onDemandProvider.notifier).forget();
     } else {
@@ -261,11 +271,15 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     await saveRecipeSecrets(id, recipe);
     final local = state.profileById(id);
     final next = profileFromRecipe(recipe, local);
+    if (profileSourceChanged(local, next)) _discardRefresh(id);
     if (local == null) {
       state = state.copyWith(profiles: [...state.profiles, next]);
       await ProfileStore.save(state.profiles);
     } else {
       await _replace(next);
+    }
+    if (!ref.mounted || profileSourceChanged(state.profileById(id), next)) {
+      return;
     }
     switch (profileSyncAction(local, next, activeId: state.active?.id)) {
       case ProfileSyncAction.none:
@@ -319,25 +333,38 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
 
   final _refreshes = <String, Future<Profile>>{};
 
-  Future<Profile> refreshProfile(String id) => _refreshes.putIfAbsent(
-    id,
-    () => _refreshProfile(id).whenComplete(() {
-      _refreshes.remove(id);
-    }),
-  );
+  void _discardRefresh(String id) {
+    _refreshes.remove(id);
+    _pendingLists.remove(id);
+  }
 
-  Future<Profile> _refreshProfile(String id) async {
+  Future<Profile> refreshProfile(String id) {
+    final running = _refreshes[id];
+    if (running != null) return running;
+    late final Future<Profile> request;
+    bool current() => ref.mounted && identical(_refreshes[id], request);
+    request = _refreshProfile(id, current).whenComplete(() {
+      if (identical(_refreshes[id], request)) _refreshes.remove(id);
+    });
+    return _refreshes[id] = request;
+  }
+
+  Future<Profile> _refreshProfile(
+    String id,
+    bool Function() stillCurrent,
+  ) async {
     await ready;
     final p = state.profileById(id);
     if (p == null) throw StateError('unknown profile $id');
     final priorRevision = await p.activeRuleListRevision();
+    if (!stillCurrent()) return p;
     final updated = await configSourceFor(p).refresh();
-    if (identical(updated, p)) return p;
-    if (priorRevision != await updated.activeRuleListRevision()) {
-      _pendingLists.add(id);
-    }
+    if (!stillCurrent() || identical(updated, p)) return p;
+    final revision = await updated.activeRuleListRevision();
+    if (!stillCurrent()) return p;
     final current = state.profileById(id);
-    if (current == null) return updated;
+    if (current == null) return p;
+    if (priorRevision != revision) _pendingLists.add(id);
     if (current.type == ProfileType.amnezia &&
         (!identical(current, p) || (state.activeId == id && state.switching))) {
       return current;
@@ -356,14 +383,16 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
       if (state.switching || state.preparing) return current;
       final accepted = await maybeReapply(current, merged);
       if (!accepted ||
-          !ref.mounted ||
+          !stillCurrent() ||
           !identical(state.profileById(id), current)) {
         return current;
       }
     }
     _pendingLists.remove(id);
     await _replace(merged);
+    if (!stillCurrent()) return merged;
     await RuleListStore.prune(state.profiles.expand((p) => p.allRuleLists));
+    if (!stillCurrent()) return merged;
     if (id == state.activeId &&
         (!live || current.type == ProfileType.amnezia)) {
       await syncTunnelConfig();

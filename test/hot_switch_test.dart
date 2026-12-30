@@ -21,6 +21,7 @@ import 'package:anoya/core/routing_prefs.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/core/vpn_core.dart';
 import 'package:anoya/features/home_screen.dart';
+import 'package:anoya/state/favorites_controller.dart';
 import 'package:anoya/state/on_demand_controller.dart';
 import 'package:anoya/state/profiles/profiles_controller.dart';
 import 'package:anoya/state/providers.dart';
@@ -358,6 +359,147 @@ void main() {
         );
       },
     );
+
+    group('concurrent profile refresh', () {
+      String feed(String host) =>
+          'proxies: [{name: Office, type: trojan, server: $host.example, port: 443, password: demo}]';
+      final original = Profile(
+        id: 'p',
+        name: 'Office',
+        type: ProfileType.subscription,
+        subscriptionUrl: 'https://feed.example/list',
+        locations: parseSubscriptionBody(feed('original')).locations,
+        rendering: 'plain',
+        providerRoutingProbed: true,
+      );
+      late ProfilesController ctrl;
+      late _RecordingCore core;
+      late _DelayedFavorites favorites;
+      late Completer<void> started;
+      late Completer<http.Response> reply;
+      int requests = 0;
+
+      setUp(() {
+        useMemorySecrets();
+        core = _RecordingCore(VpnStatus.disconnected);
+        favorites = _DelayedFavorites();
+        final c = ProviderContainer(
+          overrides: [
+            vpnCoreProvider.overrideWithValue(core),
+            favoritesProvider.overrideWith(() => favorites),
+            profilesControllerProvider.overrideWith(
+              () =>
+                  _FixedProfiles([original, profile('other', 'Other')], false),
+            ),
+          ],
+        );
+        addTearDown(c.dispose);
+        ctrl = c.read(profilesControllerProvider.notifier);
+        started = Completer<void>();
+        reply = Completer<http.Response>();
+        requests = 0;
+      });
+
+      Future<Profile> refresh() => http.runWithClient(
+        ctrl.refreshActive,
+        () => MockClient((_) {
+          requests++;
+          if (!started.isCompleted) started.complete();
+          return reply.future;
+        }),
+      );
+
+      test(
+        'manual and periodic refresh share the fetch and keep local edits',
+        () async {
+          final poll = refresh();
+          await started.future;
+          final manual = ctrl.refreshProfile('p');
+          await ctrl.setRefreshHours('p', 12);
+          reply.complete(http.Response(feed('fresh'), 200));
+          await Future.wait([poll, manual]);
+          expect(requests, 1);
+          final saved = (await ProfileStore.load()).first;
+          expect(saved.refreshHours, 12);
+          expect(saved.locations.single.proxy['server'], 'fresh.example');
+        },
+      );
+
+      test(
+        'a response during deletion cannot restore the stored profile',
+        () async {
+          final poll = refresh();
+          await started.future;
+          final removing = ctrl.removeProfile('p');
+          await favorites.started.future;
+          reply.complete(http.Response(feed('late'), 200));
+          await poll;
+          favorites.resume.complete();
+          await removing;
+          expect(ctrl.state.profileById('p'), isNull);
+          expect((await ProfileStore.load()).map((p) => p.id), ['other']);
+          expect(core.calls, ['sync']);
+        },
+      );
+
+      test(
+        'a restored profile with the same ID and URL ignores its old request',
+        () async {
+          final poll = refresh();
+          await started.future;
+          favorites.resume.complete();
+          await ctrl.removeProfile('p');
+          await http.runWithClient(
+            () async {
+              await ctrl.applyFromCloud(original.toJson());
+              await ctrl.refreshProfile('p');
+            },
+            () => MockClient((_) async => http.Response(feed('restored'), 200)),
+          );
+          reply.complete(http.Response(feed('late'), 200));
+          await poll;
+          final saved = (await ProfileStore.load()).singleWhere(
+            (p) => p.id == 'p',
+          );
+          expect(saved.locations.single.proxy['server'], 'restored.example');
+          expect(ctrl.state.activeId, 'other');
+        },
+      );
+
+      test(
+        'cloud URL replacement starts its own fetch and ignores the old reply',
+        () async {
+          final poll = refresh();
+          await started.future;
+          const url = 'https://new.example/list';
+          final fresh = Completer<http.Response>();
+          final urls = <String>[];
+          await http.runWithClient(
+            () => ctrl.applyFromCloud({
+              ...original.toJson(),
+              'subscription_url': url,
+            }),
+            () => MockClient((request) {
+              urls.add(request.url.toString());
+              return fresh.future;
+            }),
+          );
+          final pending = ctrl.refreshProfile('p');
+          reply.complete(http.Response(feed('late'), 200));
+          await poll;
+          expect(ctrl.refreshProfile('p'), same(pending));
+          fresh.complete(http.Response(feed('fresh'), 200));
+          await pending;
+          expect(urls, [url]);
+          expect(ctrl.state.active!.subscriptionUrl, url);
+          expect(
+            (await ProfileStore.load()).first.locations.single.proxy['server'],
+            'fresh.example',
+          );
+          expect(core.calls, ['sync']);
+        },
+      );
+    });
 
     test(
       'a refused refresh keeps the accepted profile and retries the same feed',
@@ -840,6 +982,17 @@ rules: ['RULE-SET,ads,REJECT', 'MATCH,Office']
       expect(section(d, 'dns'), contains('fake-ip-range: 198.18.0.1/16'));
     });
   });
+}
+
+class _DelayedFavorites extends FavoritesController {
+  final started = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<void> forgetProfile(String profileId) {
+    started.complete();
+    return resume.future;
+  }
 }
 
 class _FixedProfiles extends ProfilesController {
