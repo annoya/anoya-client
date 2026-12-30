@@ -12,6 +12,7 @@ import 'package:anoya/core/json_file_store.dart';
 import 'package:anoya/core/norm_config.dart';
 import 'package:anoya/core/on_demand.dart';
 import 'package:anoya/core/profiles/profile.dart';
+import 'package:anoya/core/profiles/profile_store.dart';
 import 'package:anoya/core/theme.dart';
 import 'package:anoya/core/vpn_core.dart';
 import 'package:anoya/features/home_widgets.dart';
@@ -65,10 +66,15 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
-  Future<ProviderContainer> boot(_FakeCore core) async {
+  Future<ProviderContainer> boot(
+    _FakeCore core, {
+    ProfilesController? controller,
+  }) async {
     final c = ProviderContainer(
       overrides: [
         vpnCoreProvider.overrideWithValue(core),
+        if (controller != null)
+          profilesControllerProvider.overrideWith(() => controller),
         onDemandProvider.overrideWith(_QuietOnDemand.new),
       ],
     );
@@ -110,6 +116,73 @@ void main() {
       ),
     ],
   );
+
+  Profile issued(String server) => amnezia.copyWith(
+    locations: [
+      Location(
+        id: amnezia.locations.single.id,
+        label: 'Germany',
+        proxy: {'type': 'wireguard', 'server': server},
+      ),
+    ],
+  );
+
+  test('a cancelled issuance cannot replace the original profile', () async {
+    seed(amnezia);
+    final core = _FakeCore();
+    final ctrl = _DelayedIssuance(issued('new.example'));
+    await boot(core, controller: ctrl);
+    final first = ctrl.connect();
+    await ctrl.requested.future;
+    await ctrl.disconnect();
+    ctrl.reply.complete(issued('old.example'));
+    await first;
+
+    expect(ctrl.state.selectedLocation!.proxy, isEmpty);
+    expect((await ProfileStore.load()).single.locations.single.proxy, isEmpty);
+    expect(core.loading.isCompleted, isFalse);
+  });
+
+  test(
+    'a late cancelled issuance cannot overwrite a successful retry',
+    () async {
+      seed(amnezia);
+      final core = _FakeCore();
+      final ctrl = _DelayedIssuance(issued('new.example'));
+      await boot(core, controller: ctrl);
+      final first = ctrl.connect();
+      await ctrl.requested.future;
+      await ctrl.disconnect();
+      final retry = ctrl.connect();
+      await core.loading.future;
+      core.emit(VpnStatus.connecting);
+      await retry;
+      ctrl.reply.complete(issued('old.example'));
+      await first;
+
+      expect(core.connects, 1);
+      expect(ctrl.state.selectedLocation!.proxy['server'], 'new.example');
+      final saved = (await ProfileStore.load()).single;
+      expect(saved.locations.single.proxy['server'], 'new.example');
+    },
+  );
+
+  test('a pending issuance cannot undo edits to the same profile', () async {
+    seed(amnezia);
+    final core = _FakeCore();
+    final ctrl = _DelayedIssuance(issued('new.example'));
+    await boot(core, controller: ctrl);
+    final first = ctrl.connect();
+    await ctrl.requested.future;
+    await ctrl.setRefreshHours(amnezia.id, 12);
+    ctrl.reply.complete(issued('old.example'));
+    await first;
+
+    expect(ctrl.state.active!.refreshHours, 12);
+    expect((await ProfileStore.load()).single.refreshHours, 12);
+    expect(ctrl.state.preparing, isFalse);
+    expect(core.loading.isCompleted, isFalse);
+  });
 
   test('cancelling during load never starts the tunnel', () async {
     seed(link);
@@ -254,6 +327,24 @@ void main() {
     );
     expect(c.read(sessionProvider).status, VpnStatus.connecting);
   });
+}
+
+class _DelayedIssuance extends ProfilesController {
+  _DelayedIssuance(this.retry);
+  final Profile retry;
+  final requested = Completer<void>();
+  final reply = Completer<Profile>();
+
+  @override
+  Future<Profile> renewSelection(
+    Profile p,
+    String selection, {
+    bool force = false,
+  }) {
+    if (requested.isCompleted) return Future.value(retry);
+    requested.complete();
+    return reply.future;
+  }
 }
 
 class _FakeCore extends VpnCore {

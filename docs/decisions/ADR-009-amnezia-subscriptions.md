@@ -128,6 +128,10 @@ in-flight issuance and key pair. Each caller applies the reply to its own
 profile snapshot. Completion or failure releases the request so the next
 explicit switch can ask again.
 
+A connection attempt may save an issued server only while the attempt,
+profile snapshot and selection are still current. A cancelled attempt can
+finish after a retry, even when both target the same location.
+
 While the app is running, `lib/core/amnezia/amnezia_renewal.dart` schedules
 renewal of the selected server five minutes before expiry.
 A live tunnel accepts the new server by hot reload before the app

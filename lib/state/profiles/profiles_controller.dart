@@ -213,13 +213,6 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
     }
   }
 
-  Future<Profile> _resolveSelection(Profile p, String selectionId) async {
-    final resolved = await renewSelection(p, selectionId);
-    if (identical(resolved, p)) return p;
-    await _replace(resolved);
-    return resolved;
-  }
-
   Future<void> _replace(Profile p) async {
     state = state.copyWith(profiles: state.profilesReplacing(p));
     await ProfileStore.save(state.profiles);
@@ -636,8 +629,14 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
           cancelled() ||
           state.active?.id != profileId ||
           state.selectionId != selection;
-      p = await _resolveSelection(p, selection);
+      final resolved = await renewSelection(p, selection);
       if (stale()) return;
+      if (!identical(resolved, p)) {
+        if (!identical(state.active, p)) return;
+        p = resolved;
+        await _replace(p);
+        if (stale()) return;
+      }
       final config = await buildNormConfig(p);
       if (stale()) return;
       await core.load(config);
@@ -811,11 +810,12 @@ class ProfilesController extends Notifier<ProfilesState> with ReadyGate {
 
   Future<NormConfig> effectiveConfig(Profile p) async {
     final selection = state.selectionId;
-    final resolved =
-        selection == null ||
-            ref.read(vpnCoreProvider).status == VpnStatus.connected
-        ? p
-        : await _resolveSelection(p, selection);
+    if (selection == null ||
+        ref.read(vpnCoreProvider).status == VpnStatus.connected) {
+      return buildNormConfig(p);
+    }
+    final resolved = await renewSelection(p, selection);
+    if (!identical(resolved, p)) await _replace(resolved);
     return buildNormConfig(resolved);
   }
 
